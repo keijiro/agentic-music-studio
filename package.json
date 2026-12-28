@@ -1,7 +1,13 @@
 {
   "name": "agentic-music-studio",
   "private": true,
+  "scripts": {
+    "build": "esbuild renderer/spessa.mjs --bundle --platform=node --format=esm --outfile=src/studio/spessa.mjs --banner:js=\"// Generated from renderer/spessa.mjs by npm run build. Licenses: spessa.LICENSES.txt\" && node renderer/licenses.mjs"
+  },
   "dependencies": {
     "spessasynth_core": "4.4.16"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

@@ -1,6 +1,6 @@
 """Audition the patches a song uses: sounding pitch, tuning and attack time, measured from a single rendered note.
 
-usage: uv run python -m studio.audition songs/where_breath_goes
+usage: uv run python -m studio.audition songs/<name>
 """
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .render import PRE, ROOT, SR, render_part
+from .paths import PROJECT
+from .render import PRE, SR, render_part
 from .score import Section, name
 
 
@@ -44,7 +45,7 @@ def audition(patch, p, vel):
 
 
 def main():
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(PROJECT))
     pkg = Path(sys.argv[1]).as_posix().strip("/").replace("/", ".")
     song = importlib.import_module(f"{pkg}.song")
     jobs = {}

@@ -1,7 +1,7 @@
 """A real singer: VOICEVOX Song (voicevox_core) sings the parts that name one in mix["singer"].
 
 A "singing teacher" (style 6000) turns the score into phonemes, pitch and volume; the singer's own style turns those into
-sound. Phrases are rendered one by one and cached. Models live in voicevox/ (see README). Generated audio must be credited.
+sound. Phrases are rendered one by one and cached. Models are found by paths.py (see README). Generated audio must be credited.
 """
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
-from .render import ROOT, SR
+from .paths import BUILD, VOICEVOX as HOME
+from .render import SR
 from .voice import phoneme
 
-HOME = ROOT / "voicevox"
-CACHE = ROOT / "build" / "voice"
+CACHE = BUILD / "voice"
 MODEL = HOME / "models" / "vvms" / "s0.vvm"      # from VVM 0.17.1; later s0 files lack the teacher, s1 needs a newer core
 VERSION = "core0.17.2-vvm0.17.1-1"               # part of the cache key: raise it when model or method change
 TEACHER = 6000

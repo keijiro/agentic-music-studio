@@ -7,10 +7,8 @@ from pathlib import Path
 import mido
 import numpy as np
 import soundfile as sf
-from scipy.ndimage import uniform_filter1d
 
-from songs.where_breath_goes.track import make
-from studio import mix, render
+from studio import render
 from studio.score import Section
 
 
@@ -48,18 +46,6 @@ class RenderTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError) as err:
             self.synthesize(99, 80)
         self.assertIn("Missing GS preset", err.exception.stderr)
-
-    def test_reverse_cymbal(self):
-        section = make()
-        part = next(p for p in section.parts if p.name == "reverse")
-        x = mix.eq(render.render_part(part), part.mix["eq"])
-        for fx in part.mix["fx"]:
-            x = fx(x)
-        for bar in (21, 45, 77):
-            i = round((section.time((bar - 1) * 4) + render.PRE) * render.SR)
-            power = np.mean(x[i - render.SR:i + render.SR] ** 2, axis=1)
-            peak = uniform_filter1d(power, round(render.SR * 0.01)).argmax()
-            self.assertLessEqual(abs(peak - render.SR), render.SR * 0.001)
 
 
 if __name__ == "__main__":

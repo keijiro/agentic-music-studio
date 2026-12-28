@@ -1,9 +1,11 @@
 """Minimal SoundFont 2 reader: lists presets, their key ranges and velocity layers.
 
-usage: uv run python -m studio.sf2 soundfonts/GeneralUser-GS.sf2 [filter]
+usage: uv run python -m studio.sf2 [file.sf2] [filter]      (default file: the GeneralUser GS in use)
 """
 import struct
 import sys
+
+from .paths import SF2
 
 
 def _chunks(data, pos, end):
@@ -58,7 +60,9 @@ def load(path):
 
 
 if __name__ == "__main__":
-    flt = sys.argv[2].lower() if len(sys.argv) > 2 else ""
-    for p in load(sys.argv[1]):
+    args = sys.argv[1:]
+    path = args.pop(0) if args and args[0].lower().endswith(".sf2") else SF2
+    flt = args[0].lower() if args else ""
+    for p in load(path):
         if flt in p["name"].lower():
             print(f'{p["bank"]:3d}:{p["program"]:03d} {p["name"]:<22} keys {p["lo"]}-{p["hi"]} vel-layers {len(p["layers"])}')

@@ -18,8 +18,7 @@ from pathlib import Path
 import soundfile as sf
 
 from . import listen, mix, render, voicevox
-
-ROOT = render.ROOT
+from .paths import BUILD, DIST, PROJECT
 
 
 def _one(mod, out, check):
@@ -48,12 +47,12 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    os.environ.setdefault("MPLCONFIGDIR", str(ROOT / "build" / "mpl"))
+    os.environ.setdefault("MPLCONFIGDIR", str(BUILD / "mpl"))
     t0 = time.time()
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(PROJECT))
     pkg = Path(a.song).as_posix().strip("/").replace("/", ".")
     song = importlib.import_module(f"{pkg}.song")
-    out = ROOT / "build" / song.NAME
+    out = BUILD / song.NAME
     out.mkdir(parents=True, exist_ok=True)
     names = [s for s in song.SECTIONS if not a.only or s in a.only.split(",")]
     with ProcessPoolExecutor(5) as ex:
@@ -67,21 +66,20 @@ def main():
         return
     # a complete set of sections is mastered into the deliverables
     secs = [importlib.import_module(f"{pkg}.{n}").make() for n in song.SECTIONS]
-    dist = ROOT / "dist"
-    dist.mkdir(exist_ok=True)
+    DIST.mkdir(exist_ok=True)
     skip = getattr(song, "SKIP", 0.0)           # seconds trimmed from the front (a silent pickup bar)
     versions = [("", "")] + ([(".band", "-offvocal")] if getattr(song, "OFFVOCAL", False) else [])
     for src, suffix in versions[::-1]:
         raw, offs = mix.assemble(secs, [sf.read(out / f"{s.name}{src}.wav")[0] for s in secs])
         offs = [o - skip for o in offs]
         y = mix.master(raw[int(skip * render.SR):], song.LOUDNESS, getattr(song, "CEILING", -1.0))
-        wav = dist / f"{song.NAME}{suffix}.wav"
+        wav = DIST / f"{song.NAME}{suffix}.wav"
         credit = f" / Vocal: {song.VOCAL}" if hasattr(song, "VOCAL") and not suffix else ""
         sf.write(wav, y, render.SR, subtype="PCM_24")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libmp3lame", "-b:a", "320k",
                         "-metadata", f"title={song.TITLE}{' (off vocal)' if suffix else ''}", "-metadata", f"artist={song.ARTIST}",
                         "-metadata", f"comment={song.COMMENT}{credit}", wav.with_suffix(".mp3")], check=True)
-    render.full_midi(secs, offs, dist / f"{song.NAME}.mid")
+    render.full_midi(secs, offs, DIST / f"{song.NAME}.mid")
     marks = [(max(0.0, o + s.time((bar - 1) * s.meter)), label) for o, s in zip(offs, secs) for bar, label in (s.marks or [(1, s.title)])]
     (out / "marks.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1))
     listen.overview(y, marks, out / "overview.png")

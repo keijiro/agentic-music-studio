@@ -1,6 +1,8 @@
 [project]
 name = "agentic-music-studio"
 version = "0.1.0"
+description = "Score, render and mix tools for music written by coding agents"
+readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",
@@ -11,6 +13,13 @@ dependencies = [
     "soundfile>=0.14.0",
     "voicevox-core ; platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "studio"
 
 [tool.uv.sources]
 voicevox-core = { url = "https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-macosx_11_0_arm64.whl" }

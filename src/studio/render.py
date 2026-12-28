@@ -13,12 +13,11 @@ import mido
 import numpy as np
 import soundfile as sf
 
+from .paths import BUILD, SF2
 from .score import Part, Section
 
-ROOT = Path(__file__).resolve().parent.parent
-SF2 = ROOT / "soundfonts" / "GeneralUser-GS.sf2"
-CACHE = ROOT / "build" / "stems"
-RENDERER = Path(__file__).with_name("spessa.mjs")
+CACHE = BUILD / "stems"
+RENDERER = Path(__file__).with_name("spessa.mjs")      # bundled from renderer/ by npm run build
 SR = 48000
 PRE = 0.25      # seconds of pre-roll in each stem, so that humanised notes may start early
 TAIL = 5.0
@@ -74,8 +73,10 @@ def stem_midi(part: Part) -> bytes:
 
 @cache
 def _engine_key():
+    if not SF2.exists():
+        raise FileNotFoundError(f"GeneralUser GS is missing: {SF2}. See README.md.")
     digest = hashlib.sha256(str(SR).encode())
-    for path in (RENDERER, ROOT / "package-lock.json", SF2):
+    for path in (RENDERER, SF2):
         digest.update(path.read_bytes())
     return digest.digest()
 
