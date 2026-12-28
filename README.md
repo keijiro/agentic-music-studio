@@ -28,7 +28,7 @@ requires-python = ">=3.13"
 dependencies = ["agentic-music-studio"]
 
 [tool.uv.sources]
-agentic-music-studio = { git = "<リポジトリの URL>", rev = "<コミットかタグ>" }
+agentic-music-studio = { git = "https://github.com/keijiro/agentic-music-studio", rev = "<コミットかタグ>" }
 ```
 
 ```python
@@ -110,3 +110,10 @@ uv run python -m unittest discover -s tests -v     # GeneralUser GS が必要
 npm ci --ignore-scripts
 npm run build
 ```
+
+## ライセンス
+
+[Unlicense](LICENSE) です。ただし、次のものにはそれぞれのライセンスが適用されます。
+
+- `src/studio/spessa.mjs` に同梱した SpessaSynth Core、stb-vorbis (Apache-2.0)、fflate (MIT)。[ライセンス全文](src/studio/spessa.LICENSES.txt)
+- 別途入手する GeneralUser GS と VOICEVOX。VOICEVOX の歌声を公開するときは、クレジットの表記が必要です。

@@ -3,6 +3,8 @@ name = "agentic-music-studio"
 version = "0.1.0"
 description = "Score, render and mix tools for music written by coding agents"
 readme = "README.md"
+license = "Unlicense AND Apache-2.0 AND MIT"      # the last two cover the bundled renderer
+license-files = ["LICENSE", "src/studio/spessa.LICENSES.txt"]
 requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",

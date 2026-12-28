@@ -30,7 +30,9 @@ Rules that belong to one song go into that project's own CLAUDE.md or AGENTS.md.
 ## Starting a song project
 
 1. The engine repository is two levels above the real path of this skill folder (`realpath` it; it is usually reached
-   through a symlink). Use its `origin` URL if it has one, otherwise `file://<path>`. Pin a tag, or the full hash of HEAD.
+   through a symlink). The dependency URL is
+   `https://github.com/keijiro/agentic-music-studio`. Pin a tag, or the full hash of a commit that has been pushed; for an
+   unpushed one use `file://<path>` and tell the user that the song builds only on this machine.
 2. Follow "曲のプロジェクト" in the engine's README for `pyproject.toml`, `song.py` and `track.py`.
    Ignore `.venv/`, `build/`, `dist/` and `__pycache__/` in git.
 3. The instruments are looked up in the project, then in `$STUDIO_HOME` (default `~/.local/share/agentic-music-studio`).
