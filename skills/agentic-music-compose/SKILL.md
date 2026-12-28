@@ -1,0 +1,70 @@
+---
+name: agentic-music-compose
+description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
+---
+
+# Composing with agentic-music-studio
+
+A song is a small Python project that depends on the `studio` package. You write the score, build it, and judge the
+result from reports and pictures, because you cannot hear it.
+
+## The installed package is the specification
+
+Each song pins its own version of the engine, and this skill may be newer than that version. Look up notation, arguments
+and defaults in the package the project has installed, never from memory:
+
+```sh
+uv run python -c "import studio; print(studio.__path__[0])"
+```
+
+- `score.py`: notation (module docstring), `Section`, `Part` and its `mel`, `grid`, `roll`, `curve`, `pedal`
+- `harmony.py`: the chord qualities that exist (`Q`), `voicing`, `walk`, `transpose`
+- `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`
+- `build.py`: options, and the names it reads from `song.py`
+
+Do not edit the installed copy. If the engine itself needs a change, make it in the engine repository, commit, and move the
+song's pinned `rev`. That can change how the song sounds, so tell the user.
+
+Rules that belong to one song go into that project's own CLAUDE.md or AGENTS.md. Read it first if there is one.
+
+## Starting a song project
+
+1. The engine repository is two levels above the real path of this skill folder (`realpath` it; it is usually reached
+   through a symlink). Use its `origin` URL if it has one, otherwise `file://<path>`. Pin a tag, or the full hash of HEAD.
+2. Follow "曲のプロジェクト" in the engine's README for `pyproject.toml`, `song.py` and `track.py`.
+   Ignore `.venv/`, `build/`, `dist/` and `__pycache__/` in git.
+3. The instruments are looked up in the project, then in `$STUDIO_HOME` (default `~/.local/share/agentic-music-studio`).
+   If they are missing, the README's "セットアップ" has the steps. The VOICEVOX download asks for consent to its terms:
+   leave that to the user.
+4. Run `uv sync`, then a `--check` build.
+
+## Workflow
+
+1. **Plan before writing notes**: form with bar numbers, key and tempo, chord chart, motif, and which parts play where.
+   Keep tune, words and changes in `material.py` and the arrangement in `track.py`. Writing everything in C and transposing
+   block by block (`harmony.transpose`, `tr=`) makes key changes cheap.
+2. **Check**: `uv run python -m studio.build songs/<name> --check` takes seconds and renders no audio. Fix bar-line and lyric
+   count errors, then read the clash report.
+3. **Audition** new patches: `uv run python -m studio.audition songs/<name>`.
+4. **Build**, with `--only <section>` while a song of several sections is in progress. Stems and sung phrases are cached, so
+   a mix change is much faster than the first build.
+5. **Look and read**: the piano rolls in `build/<song>/`, then `overview.png` for the loudness arc, the joins, and constant
+   horizontal lines (ringing resonances).
+6. **Report** what you measured and what you could not judge. Ask the user to listen, and name the times worth checking.
+
+When the user asks for a change, keep a copy of the old `dist/` files first, so that both versions can be compared.
+
+## Reading the report
+
+- `... is outside <chord>`: a long note against the written chord. Usually a real mistake, in the note or in the chart.
+- `rub`: a semitone or minor ninth between parts. Half-beat rubs and walking-bass approach notes are style; long ones are not.
+- `lead ... dB`: how far the lead stands above everything else in its own bands. Compare it between blocks: a drop shows where
+  the lead is being buried.
+- `stems`: loudness of each part after mixing. Use it to find what covers the lead.
+- `singer`: sung notes that are off pitch. See the vocals reference for false alarms.
+
+## References
+
+- [references/arrangement-and-mix.md](references/arrangement-and-mix.md): read before choosing patches, voicing chords, or
+  setting levels and effects.
+- [references/vocals.md](references/vocals.md): read before writing any part with lyrics.

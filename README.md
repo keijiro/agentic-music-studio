@@ -85,6 +85,17 @@ Apple Silicon の macOS 用です。Node.js、uv、FFmpeg (libmp3lame 付き) �
 
 歌唱指導用のスタイル 6000 を含む VVM 0.17.1 の `s0.vvm` が必要です。生成した歌声にはクレジットの表記が必要です。
 
+## エージェント向けの skill
+
+[skills/agentic-music-compose](skills/agentic-music-compose/SKILL.md) に、制作の手順と、音色やミックス、歌声の扱い方をまとめています。
+リポジトリを clone したフォルダで次を実行すると、Claude Code と、`~/.agents/skills` を読むエージェントのどちらからも使えます。
+
+```sh
+mkdir -p ~/.claude/skills ~/.agents/skills
+ln -s "$PWD/skills/agentic-music-compose" ~/.claude/skills/
+ln -s "$PWD/skills/agentic-music-compose" ~/.agents/skills/
+```
+
 ## 開発
 
 ```sh

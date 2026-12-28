@@ -1,0 +1,41 @@
+# Vocals
+
+## Words
+
+- `Part.mel(..., lyric="かな")` takes one mora per note, and the count is checked. Long marks and the small っ count as one;
+  a small ゃゅょ belongs to the kana before it.
+- Spell as sung: the particles は and へ are わ and え, and a long o is おお (もお, not もう).
+- Leave gaps where the singer breathes. A gap longer than `voicevox.BREATH` starts a new phrase, and phrases are the unit
+  that is sung and cached.
+
+## Setting up the part
+
+- Lead: patch `(1, 81)`, `expr=True`, some `glide`, then `mix["lead"] = True` and `mix["vocal"] = True`.
+  `vocal` parts, harmonies included, are left out of the off-vocal version (`OFFVOCAL = True` in `song.py`).
+- `mix["singer"] = "四国めたん"` (a name in `voicevox.SINGERS`) hands the part to VOICEVOX. A part with lyrics but no
+  singer is sung by the formant voice in `voice.py`, which is only a guide.
+- **The credit is required.** Set `VOCAL = "VOICEVOX:<singer>"` in `song.py`, and tell the user that it must accompany the
+  song wherever it is published.
+
+## Limits of VOICEVOX
+
+- The teacher style that supplies the phrasing breaks above G5, counted after the singer's key adjustment, and the note turns
+  to noise. `voicevox.CEILING` lowers the adjustment for such phrases. Prefer a key that keeps the tune below it.
+- Use `s0.vvm` from VVM 0.17.1. The one in 0.18.0 has no teacher (style 6000), and its `s1.vvm` does not run on core 0.17.2.
+- `singer` lines in the report list notes more than a semitone off or without a clear pitch. A ひ after a rest can be reported
+  an octave low (about -1194 cents) although it is in tune.
+## Takes
+
+- The teacher's prediction varies between runs. `build/voice/` therefore holds the takes: deleting it changes the performance.
+  Never clear it without asking, and keep it if the user likes the current take.
+- Changing notes, words, timing or dynamics of a phrase makes a new take of that phrase. Changing only the mix does not.
+
+## Tuning
+
+- `mix["tune"] = (version, edit)` edits phoneme lengths, pitch and volume of the query before synthesis. The version string is
+  part of the cache key: raise it whenever the logic changes, or the old take is reused.
+- `mix["singer"]` can also be a function `(start, render)` that mixes several styles of the same phrase, such as normal and
+  whispered. The styles are separate names in `SINGERS`.
+- Two repairs that helped: lengthen an opening k, t, f or h that lasts only two or three frames by borrowing from the rest
+  before it, without moving the vowel off the beat; and ease back strong open vowels on the downbeats.
+- Give each harmony its own vibrato speed, narrower than the lead's, so that the voices do not pulse together.

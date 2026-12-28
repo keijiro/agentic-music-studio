@@ -1,0 +1,48 @@
+# Arrangement and mix
+
+Patches are `(bank, program)`, zero-based. Search them with `uv run python -m studio.sf2 <word>`.
+The renderer fails on a bank that does not exist instead of falling back to another sound.
+
+## Harmony
+
+- Always write the bar lines in `mel`: they are checked.
+- Cut broken chords and block chords at every chord change. Notes ringing over the change are the most frequent real clash.
+- A ninth in the voicing under a melody on the minor third, or a major seventh under a melody on the root, makes an ugly
+  minor ninth. Write `m7` instead of `m9` in the chart there, and `6` for a tonic when the tune sits on the root.
+- A sung ninth held over a dominant's third rubs as well.
+- Give noises (wind, taiko, reversed cymbal) `mix["ignore"] = True`, or they flood the clash report.
+
+## Patches
+
+- **Slow attack**: strings, pads and choirs speak late. `LATENCY` in `score.py` plays the known patches early, and
+  `studio.audition` shows what is left after that. For a slow patch that is not in the table, set a negative `push` (ms) on
+  the part, about 60 % of the measured attack. The attack varies with pitch and velocity: judge the range the part uses.
+  Measured without compensation, 0:095 needs 160-340 ms.
+- Even compensated, 0:048 and 0:049 are wrong for short off-beat chords. Use 0:041, or pizzicato 0:045.
+- **Unclear pitch**: 0:098 Crystal and 0:009 Glockenspiel must not carry a melody alone. Double them.
+- **Resonances**, to be notched with a narrow `pk` band: ride of the Jazz kit (128:32) at 501 Hz, snare of the Power kit
+  (128:16) at 207 Hz. A constant horizontal line in `overview.png` is the sign of another one.
+- **Kick**: the Dance kit (128:26) has almost nothing below 60 Hz. Layer the kick of kit 128:2 under it.
+- **Reversed cymbal** (0:119): the swell has to peak on the downbeat. Start the note early by the length of the swell, with
+  `human=(0, 0)`, and measure where the peak lands.
+- One drum key can be retuned with the GS NRPN through `cc`, in 50-cent steps around 64:
+  `cc={99: 24, 98: <key>, 6: 61, 101: 127, 100: 127}` lowers it by 1.5 semitones.
+
+## Levels
+
+- `level` is loudness in LU relative to a lead at 0, measured after the part's EQ and effects. It is not a fader: do not
+  compensate for velocity or for a quiet patch.
+- It is matched once over the whole section. Changes over time belong in the notes (`vel`, `dyn`, `expr=True`), or in
+  `mix["automation"]`, a function `(buffer, reverb amount) -> reverb send` that runs after the matching and may edit the
+  buffer in place.
+- Sections end up at `Section.loud` LUFS. The dynamics between sections are written there, not in the master.
+- Loud masters overshoot when encoded as MP3, by up to 1 dB. Set `CEILING` to about -2 for a loud song.
+
+## Effects
+
+- A part's `fx` are functions on its stem: 48 kHz stereo, starting `render.PRE` seconds before the first beat.
+  Convert beats with `section.time(beat) + PRE`.
+- `mix.throw` echoes chosen notes only. `mix.shimmer` is a reverb an octave up, for glassy sustained parts.
+- Parts whose name starts with `kick` trigger `duck` on the others.
+- Give the kick and the bass next to no reverb, and high-pass everything that does not need its low end.
+- Some samples ring for seconds with every effect off (the concert bass drum, 8:116). Shorten them with a window in `fx`.
