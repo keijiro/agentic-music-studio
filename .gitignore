@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+build/
+# 32 MB; see README for where to get it
+soundfonts/*.sf2
+# 240 MB; see README
+voicevox/
+
+node_modules/
+dist/
+.DS_Store
