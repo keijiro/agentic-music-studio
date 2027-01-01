@@ -1,6 +1,6 @@
 ---
 name: agentic-music-compose
-description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, synthesizers written in Python, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
+description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, synthesizers written in Python, Surge XT patches, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
 ---
 
 # Composing with agentic-music-studio
@@ -23,6 +23,7 @@ uv run python -c "import studio; print(studio.__path__[0])"
 - `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`; `tuning.py`: the manner of a singer (newer versions)
 - `instruments.py`: synthesized instruments (supersaws, 808, drums, risers, a voice sampler); `synth.py`: the blocks to write your own. Older
   versions lack them
+- `surge.py`: the patches of Surge XT, and `surge_table.py`: the search for them (newer versions; installed separately)
 - `build.py`: options, and the names it reads from `song.py`
 
 Do not edit the installed copy. If the engine itself needs a change, make it in the engine repository, commit, and move the
@@ -51,7 +52,8 @@ Rules that belong to one song go into that project's own CLAUDE.md or AGENTS.md.
    key changes cheap.
 2. **Check**: `uv run python -m studio.build songs/<name> --check` takes seconds and renders no audio. Fix bar-line and lyric
    count errors, then read the clash report.
-3. **Audition** new patches: `uv run python -m studio.audition songs/<name>`.
+3. **Audition** new patches: `uv run python -m studio.audition songs/<name>`. Those of Surge XT are measured already:
+   `uv run python -m studio.surge "<patch>"`.
 4. **Build**, with `--only <section>` while a song of several sections is in progress. Stems and sung phrases are cached, so
    a mix change is much faster than the first build.
 5. **Look and read**: the piano rolls in `build/<song>/`, then `overview.png` for the loudness arc, the joins, and constant
@@ -89,4 +91,5 @@ scores no longer use. Show the user the list, and delete them (`--delete`) only 
 - [references/arrangement-and-mix.md](references/arrangement-and-mix.md): read before choosing patches, voicing chords, or
   setting levels and effects.
 - [references/vocals.md](references/vocals.md): read before writing any part with lyrics.
-- [references/synthesis.md](references/synthesis.md): read before using a synthesized instrument or writing one (`Part(synth=...)`).
+- [references/synthesis.md](references/synthesis.md): read before using a synthesized instrument or a patch of Surge XT, or writing an
+  instrument (`Part(synth=...)`).

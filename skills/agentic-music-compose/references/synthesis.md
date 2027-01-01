@@ -1,8 +1,16 @@
 # Synthesized instruments
 
 GeneralUser GS is a General MIDI set. Supersaws, 808s, deep kicks, filter sweeps, sampled voices and noises that belong to the
-story of a song are better synthesized. A part that has a `synth` is played by a Python function. `studio/instruments.py` has the
-common ones, if the installed version includes it; write the others in the song.
+story of a song are better synthesized. A part that has a `synth` is played by a Python function.
+
+| Source | Good for |
+| --- | --- |
+| SoundFont (no `synth`) | acoustic and General MIDI sounds: pianos, strings, winds, guitars, drum kits |
+| `studio/instruments.py` | the standard roles of electronic music: kicks, 808s, supersaws, risers, sung chops. Few arguments, made for a mix |
+| `studio/surge.py` | synthetic sounds with a character: pads that move, plucks, electric keys, acid and distorted basses, leads |
+| a function in the song | what belongs to this song alone |
+
+Older versions of the engine lack `instruments.py` or `surge.py`.
 
 ## Ready-made instruments
 
@@ -34,6 +42,46 @@ s.part("bass", (0, 81), synth=partial(rubber, decay=0.2, peak=1800), level=-9, r
   every pitch, so the first build takes longer, and the takes stay in `build/voice/`.
 - **The singer of a `sampler` needs a credit**, in the off-vocal version too. The build adds it to the tags; tell the user.
 - `wob` lets `saws`, `pad` and `rubber` breathe: `[(from beat, to beat, pulses per beat, depth), ...]`.
+
+## Patches of Surge XT
+
+```python
+from studio.surge import surge
+
+s.part("keys", (0, 4), synth=surge("Keys/EP 2", fx="no sends"), level=-12, rev=0.2)
+s.part("bass", (0, 38), synth=surge("Basses/Squared", octave=1, fx="inserts", move={"a.filter1.cutoff": [(0, -30), (16, 0)]}),
+       level=-9, rev=0)
+```
+
+Surge XT is installed apart from the engine. If `studio.surge.available()` is false, the README's "セットアップ" has the step: it
+compiles for some minutes and takes about 600 MB, so ask the user first. Without it, `--check` works but a build stops.
+
+There are 3500 patches, and a name does not tell how one behaves. Search by what was measured, and then read the names:
+
+```sh
+uv run python -m studio.surge                               # explains the columns
+uv run python -m studio.surge basses/ pitch=-12 attack=..10 tail=..0.3 width=..5 sort=bright
+uv run python -m studio.surge pads/ voices=poly pitch=0 plays=no bright=600..1500 width=20..
+uv run python -m studio.surge "Keys/EP 2" filter            # one patch: its numbers, and its parameters with their ranges
+```
+
+- **Octave**: nine of ten basses and almost half of the leads sound one or two octaves below the written note. `pitch=-12` needs `octave=1`,
+  unless the part is written an octave higher already.
+- **Chords**: three quarters of the basses and leads are `mono`. Of a chord they play one note, without a warning.
+- **Dynamics**: more than half of the basses and leads ignore the velocity (`touch` near 0), so accents do nothing. Use `expr=True`, or
+  move the filter.
+- **Slow attack**: most pads and half of the strings need a negative `push`, about 60 % of `attack`. `studio.audition` leaves out parts
+  with a `synth`; the numbers of `studio.surge` replace it.
+- **Effects**: most patches bring a delay or a reverb, and `tail` was measured with them. Start with `fx="no sends"` and give the part
+  the `rev` of the song, or it stands in a room of its own. Some have a delay or a reverb among the inserts as well: list `fx.` to
+  see. `fx="none"` takes away the distortion and the EQ too, which may be what made the sound.
+- **Movement**: `plays` marks patches that play a melody or a rhythm by themselves. Keep those for a place that is built around them.
+- Values in `set` and `move` are absolute, so look up the present one first. A cutoff counts semitones from 440 Hz (-24 is 110 Hz, 36
+  is 3.5 kHz), and the filter envelope comes on top. Times are powers of two: -3 is an eighth of a second, 1 is two seconds.
+- One patch in six has two scenes that sound together. Change `b.` along with `a.` there; `scenemode` in the list is not 0 then.
+- Avoid patches that `may differ in every build`: the song changes when its cache is lost.
+- The numbers are those of a C4, and no number tells whether a sound is right for the song. Give the user two or three candidates
+  for an important part, and say which octave and register you assumed.
 
 ## Instruments of your own
 
