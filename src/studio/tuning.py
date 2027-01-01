@@ -2,8 +2,8 @@
 
     part.mix["tune"] = delivery(vib=0.15, scoop=0.3)
 
-The teacher leaves some short vowels without any time, hurries over opening consonants, and misses a note here and there. This
-repairs all three, and then shapes pitch and volume as the arguments say. Ornaments and accents need no mention here: voicevox.py
+The teacher leaves some short vowels without any time, hurries over the first sound of a phrase, and misses a note here and there.
+This repairs all three, and then shapes pitch and volume as the arguments say. Ornaments and accents need no mention here: voicevox.py
 and the dynamics of the notes add them afterwards. Without mix["tune"] the teacher is sung as it is.
 """
 from __future__ import annotations
@@ -16,11 +16,12 @@ from scipy.ndimage import gaussian_filter1d
 from .synth import ease
 from .voicevox import FPS
 
-TAKE = "studio-1"           # part of the cache key of every tuned phrase: raise it when tune changes
+TAKE = "studio-2"           # part of the cache key of every tuned phrase: raise it when tune changes
 VOWELS = ("a", "i", "u", "e", "o", "A", "I", "U", "E", "O", "N", "cl")
 # The longest consonants, in frames of 1/93.75 s. A sixteenth note has about ten, and the time comes out of the vowel before.
 LONGEST = dict(s=8, sh=8, ts=7, ch=7, h=6, hy=6, f=6, k=6, ky=7, t=6, p=5, z=5, j=5, m=5, n=5, r=4, g=5, d=5, b=5, w=5, y=5)
 SHARE = 0.56                # the most that a consonant may take of the two together
+EARLY = 3                   # frames by which a vowel after a rest begins before its beat
 USUAL = 0.17                # the volume of an ordinary vowel in the teacher's queries
 
 
@@ -31,6 +32,10 @@ def tune(q, score, *, keep, vib, rate, scoop, leap, snap, slide, level, even, ho
             if spare > 0:
                 a.frame_length += spare
                 b.frame_length -= spare
+        # The model needs about 20 ms to open a vowel without a consonant. Begin in the rest, to be there on the beat.
+        if a.phoneme == "pau" and b.phoneme in VOWELS and b.phoneme != "cl" and a.frame_length >= 8:
+            a.frame_length -= EARLY
+            b.frame_length += EARLY
     slots, end = [], 0
     for ph in q.phonemes:
         start, end = end, end + ph.frame_length

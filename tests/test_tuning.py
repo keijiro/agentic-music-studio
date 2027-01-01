@@ -52,6 +52,13 @@ class TuningTests(unittest.TestCase):
         self.assertEqual(volume[21], 0)
         self.assertTrue((volume[22:28] > 0).all())
 
+    def test_opening_vowel_is_there_on_the_beat(self):
+        lengths, pitch, volume = tuned(query("pau28", "i5", "ts9", "u10", "pau28", volume=[0] * 28 + [0.17] * 24 + [0] * 28),
+                                       69, 69, **FLAT)
+        self.assertEqual(lengths, [25, 10, 7, 10, 28])
+        np.testing.assert_allclose(pitch[25:30], 69, atol=1e-6)
+        self.assertGreater(volume[28], 0.1)
+
     def test_flat(self):
         drift = 69 + np.sin(np.arange(28 + 4 + 40 + 4 + 40 + 28) / 9)
         _, pitch, _ = tuned(query("pau28", "r4", "a40", "r4", "a40", "pau28", pitch=drift), 69, 74, **FLAT)
