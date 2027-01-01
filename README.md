@@ -62,6 +62,9 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 `src/studio/instruments.py` に用意しています。自作するときに使うオシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
 書き方は先頭の説明と [skill の資料](skills/agentic-music-compose/references/synthesis.md)にまとめています。
 
+歌のパートに `mix["tune"] = delivery()` を指定すると、VOICEVOX の音程と、短い母音や歌い出しの子音の長さを整えます。
+ビブラートやしゃくりなどの歌い方は引数で変えられます。説明は `src/studio/tuning.py` にあります。
+
 ## コマンド
 
 曲のプロジェクトの中で実行します。`pyproject.toml` と `songs/` のあるフォルダを、現在のフォルダから上に向かって探します。

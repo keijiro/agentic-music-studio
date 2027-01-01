@@ -42,10 +42,15 @@
 
 ## Tuning
 
-- `mix["tune"] = (version, edit)` edits phoneme lengths, pitch and volume of the query before synthesis. The version string is
-  part of the cache key: raise it whenever the logic changes, or the old take is reused.
+- Start with `mix["tune"] = studio.tuning.delivery()`, if the installed version has it. It gives short vowels and opening
+  consonants the time that they need and keeps the voice in tune. Its arguments are the manner of the singer, so choose them for
+  the song: `keep`, `vib`, `rate`, `scoop`, `leap`, `snap`, `slide`, `even`, `hold`, `level` are explained in the docstring.
+- Adding or changing a tune makes new takes of all phrases of the part. Settle it before the user picks a take to keep.
+- A function of the start of a phrase (seconds in the stem, `render.PRE` included) that returns such a pair sings each phrase in a
+  manner of its own.
+- For more than that, `mix["tune"] = (version, edit)` edits phoneme lengths, pitch and volume of the query before synthesis. The
+  version string is part of the cache key: raise it whenever the logic changes, or the old take is reused.
 - `mix["singer"]` can also be a function `(start, render)` that mixes several styles of the same phrase, such as normal and
   whispered. The styles are separate names in `SINGERS`.
-- Two repairs that helped: lengthen an opening k, t, f or h that lasts only two or three frames by borrowing from the rest
-  before it, without moving the vowel off the beat; and ease back strong open vowels on the downbeats.
-- Give each harmony its own vibrato speed, narrower than the lead's, so that the voices do not pulse together.
+- Another repair that helped: ease back strong open vowels on the downbeats.
+- Give each harmony its own vibrato speed (`rate`), narrower than the lead's, so that the voices do not pulse together.
