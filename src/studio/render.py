@@ -118,7 +118,7 @@ def render_part(part: Part):
 def render(section: Section, needed=lambda part: True):
     """-> {part: file of its stem, or None for a part that is not needed}"""
     # Read one stem at a time in the mixer, avoiding a second full set of buffers.
-    parts = [p for p in section.parts if p.notes]
+    parts = [p for p in section.parts if p.heard()]
     for p in parts:
         if not needed(p):
             p.events()      # its performed notes are still read by instruments, singers and side chains
@@ -150,7 +150,7 @@ def full_midi(sections, offsets, path):
     for s in sections:
         free = [c for c in range(16) if c != 9]
         kits, n = [], 0
-        for p in (q for q in s.parts if q.notes):
+        for p in (q for q in s.parts if q.heard()):
             if p.drum:                       # one port per kit, and a new port for every 15 instruments
                 if p.patch not in kits:
                     kits.append(p.patch)

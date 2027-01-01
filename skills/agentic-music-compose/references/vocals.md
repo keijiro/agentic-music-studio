@@ -25,6 +25,16 @@
 - The suffixes of `mel` are sung: `<` scoops into the note, `>` lets its end fall, `!` and `^` are louder, `?` is softer,
   `'` and `^` are short. The bends are applied after `mix["tune"]`, so a tune does not have to know about them.
 
+## Effects for a voice
+
+Newer versions have four of them in `studio.mix`. They go first into the `fx` of a part, because they are made for the level at
+which VOICEVOX sings: `fx=[mix.tame, lambda x: mix.sparkle(x, 0.14), lambda x: mix.double(x, 0.3)]`.
+
+- `tame` holds back harshness between 2.2 and 4.5 kHz and the esses, only while they dominate. Gentle voices hardly change.
+- `sparkle(x, 0.14)` adds overtones above 12 kHz, where VOICEVOX ends. They come out about 20 dB below the octave under them.
+- `double(x, 0.3)` puts a wide double behind the voice, made of the same take. `spread(x)` is the double alone, for a treatment
+  of its own. A part that sings the line once more sounds larger, but costs another take.
+
 ## Limits of VOICEVOX
 
 - The teacher style that supplies the phrasing breaks above G5, counted after the singer's key adjustment, and the note turns

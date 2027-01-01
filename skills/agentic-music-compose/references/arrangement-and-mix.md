@@ -32,7 +32,8 @@ The renderer fails on a bank that does not exist instead of falling back to anot
 
 - `level` is loudness in LU relative to a lead at 0, measured after the part's EQ and effects. It is not a fader: do not
   compensate for velocity or for a quiet patch.
-- It is matched once over the whole section. Changes over time belong in the notes (`vel`, `dyn`, `expr=True`), or in
+- It is matched once over the whole section. Changes over time belong in the notes (`vel`, `dyn`, `expr=True`), in
+  `part.fade((beat, dB), ...)` (newer versions), which moves the fader after the matching, echoes and reverb included, or in
   `mix["automation"]`, a function `(buffer, reverb amount) -> reverb send` that runs after the matching and may edit the
   buffer in place.
 - Sections end up at `Section.loud` LUFS. The dynamics between sections are written there, not in the master.
@@ -50,5 +51,9 @@ The renderer fails on a bank that does not exist instead of falling back to anot
 - `hole=0.3` takes 3 dB out of the middle of a part, 600 to 3800 Hz in the centre, while a part with `mix["lead"]` plays (newer
   versions). Give it to chords and pads that cover the voice, before you lower them: their width and their level between the
   phrases stay.
+- `section.stop(a, z, keep=("vocal", "riser"))` (newer versions) silences everybody else between two beats, which makes the hit
+  after it larger. Notes inside of the stop disappear from the MIDI file too. Nothing that rang before a stop comes back after it,
+  so list in `keep` what should ring through, such as a cymbal. The reverb rings on: half a second into the stop, a hall with
+  `rev=0.2` has lost 30 dB and a plate 37.
 - Give the kick and the bass next to no reverb, and high-pass everything that does not need its low end.
 - Some samples ring for seconds with every effect off (the concert bass drum, 8:116). Shorten them with a window in `fx`.

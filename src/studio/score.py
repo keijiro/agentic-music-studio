@@ -11,7 +11,7 @@ from __future__ import annotations
 import inspect
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 import numpy as np
@@ -78,6 +78,7 @@ class Part:
         self.ccs: list[tuple[float, int, int]] = []
         self.dyns: list[tuple[float, float, list[float]]] = []
         self.pedals: list[float] = []
+        self.fades: list[tuple] = []    # curves of the fader in dB, which add up
         self.voices: list[str] = []     # the VOICEVOX singers in this part, filled in by the mixer
         self.sung = None                # what it sang, before its effects and in mono: also by the mixer
 
@@ -169,13 +170,30 @@ class Part:
         return self
 
     # ---- performance ---------------------------------------------------------------------------------------
+    def fade(self, *points):
+        """Move the fader: points = (beat, dB), ... in section beats, linear in between and held outside. `level` is the loudness
+        at 0 dB. Echoes and the reverb follow."""
+        if not points or any(b <= a for (a, _), (b, _) in zip(points, points[1:])):
+            raise ValueError(f"{self.section.name}/{self.name}: the beats of a fade have to rise: {points}")
+        self.fades.append(points)
+        return self
+
+    def heard(self):
+        """The notes that the stops of the section leave. Those inside of a stop are gone, and those that end in one are cut."""
+        out = self.notes
+        for a, z, keep in self.section.stops:
+            if self.name not in keep:
+                out = [replace(n, d=a - n.t) if n.t < a - 1e-6 and a < n.t + n.d <= z + 1e-6 else n
+                       for n in out if n.t < a - 1e-6 or n.t + n.d > z + 1e-6]
+        return out
+
     def events(self):
         """-> [(seconds, order, kind, a, b)] with humanisation, swing, expression, vibrato and bends applied."""
         sec, rng = self.section, random.Random(f"{self.section.name}/{self.name}")
         push = self.push - (LATENCY.get(tuple(self.patch), 0) if self.sampled and not self.drum else 0)
         ev, played = [], []
         straight = lambda b: b
-        notes = sorted(self.notes, key=lambda n: (n.t, n.p))
+        notes = sorted(self.heard(), key=lambda n: (n.t, n.p))
         jit_t, groups = {}, {}
         for n in notes:
             groups.setdefault(round(n.t, 4), []).append(n)
@@ -277,6 +295,7 @@ class Section:
         self.swing_unit = swing_unit        # 1.0 swings the eighths of a beat, 0.5 swings the sixteenths
         self.marks = marks or []            # [(bar, label), ...]: a long section is reported and drawn block by block
         self.pulse = pulse                  # beats on which the parts with a pump dip even where no kick plays
+        self.stops: list[tuple] = []
         self.parts: list[Part] = []
         self.beats = self.meter * bars
         pts = [(0.0, float(tempo))] if isinstance(tempo, (int, float)) else [(float(a), float(b)) for a, b in tempo]
@@ -302,6 +321,12 @@ class Section:
         p = Part(self, name, patch, **kw)
         self.parts.append(p)
         return p
+
+    def stop(self, a, z, keep=()):
+        """Everybody is silent between two beats, except the parts named in keep. Only the reverb rings on."""
+        if not a < z:
+            raise ValueError(f"{self.name}: a stop from beat {a} to beat {z}")
+        self.stops.append((a, z, (keep,) if isinstance(keep, str) else tuple(keep)))
 
     def time(self, beat):
         """Seconds from the first beat, for one beat or for an array of them"""

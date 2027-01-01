@@ -15,6 +15,7 @@ from .voice import sing
 
 db = lambda g: 10 ** (g / 20)
 GHOST = 60          # the velocity up to which a stroke of the kick does not pump
+CONSONANT = 0.15    # seconds: a voice begins that much before its note at the most
 _meter = pyln.Meter(SR)
 
 
@@ -141,6 +142,59 @@ def hole(x, spans, depth):
     gate = uniform_filter1d(gate, round(0.12 * SR))
     mid = signal.sosfiltfilt(signal.butter(2, [600, 3800], "bandpass", fs=SR, output="sos"), x.mean(axis=1))
     return x - (depth * gate * mid)[:, None]
+
+
+def stopped(part, n, early=0.0):
+    """The gain of a part in the stops of its section, for n samples. It closes in the 6 ms before a stop, and opens again when the
+    part has something to play: what rang before the stop does not come back after it.
+    early: how many seconds before its note a sound may begin"""
+    sec, gain = part.section, np.ones(n)
+    for a, z, keep in sec.stops:
+        if part.name in keep:
+            continue
+        i, j = (synth.spot(sec.time(sec.warp(b) if part.swing else b)) for b in (a, z))
+        # a note may start a little before its beat, and one that is held through the stop is there at its end
+        later = [synth.spot(t - early) if k.t >= z - 1e-6 else j for t, _, _, _, k in part.played if k.t + k.d > z + 1e-6]
+        m = round(0.006 * SR)
+        xs, ys = [i - m, i], [1, 0]
+        if later:
+            j = max(min(later), i + m + 1)
+            xs, ys = xs + [j - m, j], ys + [0, 1]
+        gain *= synth.ease(np.interp(np.arange(n), xs, ys))
+    return gain
+
+
+# ---- voices ------------------------------------------------------------------------------------------------
+# Effects for a part that VOICEVOX sings. They are made for the level at which it does, so they come first in `fx`.
+def tame(x):
+    """Pull back 2.2 to 4.5 kHz and the esses, only while they dominate."""
+    dry, n = x.mean(axis=1), round(0.05 * SR)
+    high = lambda *f: signal.sosfiltfilt(signal.butter(2, *f, fs=SR, output="sos"), x, axis=0)
+    power = lambda y, n: uniform_filter1d(y.mean(axis=1) ** 2, n)
+    band, air, whole = high([2200, 4500], "bandpass"), high(5700, "highpass"), uniform_filter1d(dry ** 2, n)
+    excess = np.clip((power(band, n) - 0.12 * whole) / (whole + 1e-4), 0, 0.3)
+    hiss = np.clip((power(air, n // 2) - 0.2 * whole) / (whole + 1e-4), 0, 0.35)
+    return x - band * uniform_filter1d(1.2 * excess, n)[:, None] - air * hiss[:, None]
+
+
+def sparkle(x, amount):
+    """VOICEVOX ends at 12 kHz. New overtones of the upper voice fill the octave above it."""
+    top = eq(x, [("hp", 3600), ("hp", 3600)])
+    new = eq(synth.saturate(top, 16, bias=0.4), [("hp", 9000), ("hp", 9000), ("lp", 17000)])
+    return x + new * amount * synth.rms(top) / synth.rms(new)
+
+
+def spread(x):
+    """Two short, slowly moving delays, one for each side: the doubles alone, made of a single take"""
+    t, y, dry = np.arange(len(x)) / SR, np.empty_like(x), x.mean(axis=1)
+    for c, (d, r) in enumerate(((0.011, 0.31), (0.018, 0.43))):
+        y[:, c] = np.interp(t - d - 0.0010 * np.sin(2 * np.pi * r * t + c * 2), t, dry, left=0)
+    return y
+
+
+def double(x, amount, tone=(450, 10000)):
+    """A wide double behind the voice"""
+    return x + amount * eq(spread(x), [("hp", tone[0]), ("lp", tone[1])])
 
 
 # ---- colour and movement -----------------------------------------------------------------------------------
@@ -341,12 +395,16 @@ def mix_section(sec, stems):
         if m["delay"]:
             time, fb, amt = m["delay"]
             add(buf, echo(x, time * 60 / sec.bpm(sec.beats / 2), fb, amt))
-        # These two act on what goes to the reverb as well.
+        # All of these act on what goes to the reverb as well.
+        for points in p.fades:
+            buf *= db(synth.along(sec, n, points))[:, None]
         if m["pump"]:
             buf *= pump(sec, n, beats, *m["pump"])[:, None]
         room = [span for name, spans in leads.items() if name != p.name for span in spans]
         if m["hole"] and room:
             buf = hole(buf, room, m["hole"])
+        if sec.stops:
+            buf *= stopped(p, n, CONSONANT if voicevox.used or p.sung is not None else 0.0)[:, None]
         k = int(bool(m.get("vocal")))
         # Apply section-specific rides after loudness matching and before summing.
         automate = m.get("automation")

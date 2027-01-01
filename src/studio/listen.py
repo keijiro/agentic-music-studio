@@ -21,7 +21,7 @@ def balance(x):
 def _pitched(sec):
     for p in sec.parts:
         if not p.drum and not p.mix.get("ignore"):
-            for n in p.notes:
+            for n in p.heard():
                 yield p, n
 
 
@@ -41,14 +41,14 @@ def melody(sec):
     """The tune in numbers, block by block: that of the leads, or of every part that sings if there is no lead. Also names the sung
     notes that begin before the last one has ended, because one voice cannot sing them."""
     parts = [p for p in sec.parts if p.notes and not p.drum and not p.mix.get("ignore")]
-    sung = [p for p in parts if any(n.lyric for n in p.notes)]
+    sung = [p for p in parts if any(n.lyric for n in p.heard())]
     out = []
     for p in [p for p in parts if p.mix.get("lead")] or sung:
         sound = lambda b: sec.time(sec.warp(b) if p.swing else b)
         for first, last, label in _blocks(sec):
             a, b = (first - 1) * sec.meter, last * sec.meter
             # the top note, where a lead plays chords
-            top = {round(n.t, 3): n for n in sorted(p.notes, key=lambda n: n.p) if a - 1e-3 <= n.t < b - 1e-3}
+            top = {round(n.t, 3): n for n in sorted(p.heard(), key=lambda n: n.p) if a - 1e-3 <= n.t < b - 1e-3}
             if not top:
                 continue
             notes, spans = [top[k] for k in sorted(top)], []
@@ -66,7 +66,7 @@ def melody(sec):
                 line += f", {sum(inside) / sum(n.d for n in notes):.0%} chord tones"
             out.append(line)
     for p in sung:
-        notes = sorted((n for n in p.notes if n.lyric), key=lambda n: n.t)
+        notes = sorted((n for n in p.heard() if n.lyric), key=lambda n: n.t)
         for x, y in zip(notes, notes[1:]):
             if x.t + x.d > y.t + 1e-3:
                 out.append(f"!! bar {y.t / sec.meter + 1:6.2f}  {p.name}: {y.lyric} begins {x.t + x.d - y.t:.2f} beats before "
@@ -119,7 +119,7 @@ def parallels(sec, voices):
     for v in voices:
         part = next(p for p in sec.parts if p.name == v)
         g = np.full(len(grid), -1)
-        for n in part.notes:
+        for n in part.heard():
             g[(grid >= n.t - 1e-6) & (grid < n.t + n.d - 1e-6)] = n.p
         lines[v] = g
     for i, a in enumerate(voices):
@@ -228,10 +228,10 @@ def roll(sec, path, first=1, last=None):
     plt = _plt()
     last = last or sec.bars
     b0, b1 = (first - 1) * sec.meter, last * sec.meter
-    here = lambda p: any(b0 - 1e-6 <= n.t < b1 for n in p.notes)
+    here = lambda p: any(b0 - 1e-6 <= n.t < b1 for n in p.heard())
     parts = [p for p in sec.parts if here(p) and not p.drum]
     drums = [p for p in sec.parts if here(p) and p.drum]
-    inside = lambda p: [n for n in p.notes if b0 - 1e-6 <= n.t < b1]
+    inside = lambda p: [n for n in p.heard() if b0 - 1e-6 <= n.t < b1]
     fig, (ax, dx) = plt.subplots(2, 1, figsize=(26, 13), height_ratios=[6, 1], sharex=True)
     cols = plt.get_cmap("tab20").colors
     for i, p in enumerate(parts):
