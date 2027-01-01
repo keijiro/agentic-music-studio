@@ -3,7 +3,7 @@
 コーディングエージェントが Python で書いた譜面を、演奏、歌唱、ミックスして音源に書き出すパッケージです。
 楽器の発音には [SpessaSynth Core](https://github.com/spessasus/spessasynth_core) の GS モードと
 [GeneralUser GS](https://www.schristiancollins.com/generaluser) 2.0.3 を、歌声には [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core) を使います。
-SoundFont にない音は、Python で書いたシンセサイザーで鳴らせます。
+SoundFont にない音は、Python で書いたシンセサイザーや、[Surge XT](https://surge-synthesizer.github.io/) の音色で鳴らせます。
 
 曲はこのリポジトリには置かず、曲ごとのプロジェクトからこのパッケージを参照します。
 
@@ -78,6 +78,22 @@ bassline(s.part("bass", (0, 33)), 1, ["R--r..8-R--5..a-", "R--r..8-R---...."])
 
 `part.fade((0, -12), (16, 0))` は拍と dB で音量を動かし、`section.stop(30, 32, keep=("vocal",))` は 2 つの拍の間、指定したパート以外を無音にします。
 
+### Surge XT の音色
+
+`studio.surge` を使うと、Surge XT の約 3,500 個の音色をパートに割り当てられます (別途[セットアップ](#セットアップ)が必要です)。
+
+```python
+from studio.surge import surge
+
+s.part("bass", (0, 38), level=-9, rev=0,
+       synth=surge("Basses/Squared", octave=1, fx="inserts",                  # 1 オクターブ上げ、内蔵のリバーブなどを外す
+                   set={"a.filter1.resonance": 0.4},
+                   move={"a.filter1.cutoff": [(0, -10), (16, 40)]}))          # [(拍, 値), ...]
+```
+
+テンポに同期する LFO やディレイは曲のテンポに従い、同じ譜面からはいつも同じ音ができます。Surge XT で保存した `.fxp` も `Path` で渡せます。
+書いた音より 1〜2 オクターブ低く鳴る音色が多いので、`octave` で補ってください。引数の説明は `src/studio/surge.py` の先頭にあります。
+
 ## コマンド
 
 曲のプロジェクトの中で実行します。`pyproject.toml` と `songs/` のあるフォルダを、現在のフォルダから上に向かって探します。
@@ -89,6 +105,7 @@ uv run python -m studio.ab songs/my_song               # 前の版と今の版�
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
 uv run python -m studio.prune                          # 使われなくなったキャッシュを一覧にする（--delete で削除）
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
+uv run python -m studio.surge "Basses/Squared" filter  # Surge XT の音色のパラメーターを、名前で絞って表示する
 ```
 
 ビルドで音が変わると、置き換わる前のマスターが `build/<曲>/previous/` に残ります。`studio.ab` はそれと `dist/` を比べ、違いの大きい所を選んで
@@ -114,6 +131,14 @@ Apple Silicon の macOS 用です。Node.js、uv、FFmpeg (libmp3lame 付き) �
 
 歌唱指導用のスタイル 6000 を含む VVM 0.17.1 の `s0.vvm` が必要です。生成した歌声にはクレジットの表記が必要です。
 
+3. Surge XT の音色を使う場合は、リポジトリを clone したフォルダで次を実行します。Xcode、CMake、Ninja が必要です。
+   Surge XT 1.4.2 のソースを取得して Python バインディングをビルドし、音色と一緒に `surge/` へ置きます (約 600 MB)。
+   アプリ版の Surge XT は不要で、その設定にも影響しません。
+
+```sh
+surge/setup.sh
+```
+
 ## エージェント向けの skill
 
 [skills/agentic-music-compose](skills/agentic-music-compose/SKILL.md) に、制作の手順と、音色やミックス、歌声の扱い方をまとめています。
@@ -129,7 +154,7 @@ ln -s "$PWD/skills/agentic-music-compose" ~/.agents/skills/
 
 ```sh
 uv sync
-uv run python -m unittest discover -s tests -v     # GeneralUser GS が必要
+uv run python -m unittest discover -s tests -v     # GeneralUser GS が必要。Surge XT がなければ、その音のテストは省かれる
 ```
 
 `src/studio/spessa.mjs` は `renderer/spessa.mjs` と依存パッケージを 1 ファイルにまとめた生成物です。
@@ -140,9 +165,14 @@ npm ci --ignore-scripts
 npm run build
 ```
 
+Surge XT への変更は `surge/surgepy.patch` にあります。パッチを変えたら、`surge/setup.sh` と `src/studio/surge.py` の `VERSION` の末尾を上げます。
+版ごとに別のフォルダへ入るので、古い版に固定した曲もそのまま鳴ります。
+
 ## ライセンス
 
 [Unlicense](LICENSE) です。ただし、次のものにはそれぞれのライセンスが適用されます。
 
 - `src/studio/spessa.mjs` に同梱した SpessaSynth Core、stb-vorbis (Apache-2.0)、fflate (MIT)。[ライセンス全文](src/studio/spessa.LICENSES.txt)
+- `surge/surgepy.patch`。Surge XT のソースコードの一部を含み、GPL-3.0-or-later です。
+- 別途ビルドする Surge XT (GPL-3.0-or-later)。別のプロセスとして動かし、このリポジトリには含みません。[公式の FAQ](https://surge-synthesizer.github.io/faq) によると、作った曲の利用に制限はありません。
 - 別途入手する GeneralUser GS と VOICEVOX。VOICEVOX の歌声を公開するときは、クレジットの表記が必要です。

@@ -1,0 +1,196 @@
+Changes to Surge XT 1.4.2 for its Python bindings. setup.sh applies them.
+
+- createSurge takes a seed, and every random generator in the engine gets its own seed from std::rand instead of the clock or the
+  system: the same score sounds the same in every build.
+- tempo and songPosition can be set: tempo-synced modulators and delays follow the song.
+
+This file quotes and changes the source code of Surge XT (https://github.com/surge-synthesizer/surge) and of sst-basic-blocks. It is
+under their license, the GNU General Public License, version 3 or later, and not under the license of this repository.
+
+diff --git a/src/common/ModulationSource.h b/src/common/ModulationSource.h
+index 1430e21..20e5e69 100644
+--- a/src/common/ModulationSource.h
++++ b/src/common/ModulationSource.h
+@@ -652,7 +652,7 @@ class RandomModulationSource : public ModulationSource
+   public:
+     RandomModulationSource(bool bp) : bipolar(bp)
+     {
+-        std::random_device rd;
++        auto rd = [] { return (unsigned)std::rand() + 1u; }; // follows srand, so that it can be seeded
+         gen = std::minstd_rand(rd());
+         if (bp)
+         {
+diff --git a/src/common/SurgeStorage.h b/src/common/SurgeStorage.h
+index 1b73333..b23eae8 100644
+--- a/src/common/SurgeStorage.h
++++ b/src/common/SurgeStorage.h
+@@ -2162,7 +2162,7 @@ class alignas(16) SurgeStorage
+     struct RNGGen
+     {
+         RNGGen()
+-            : g(std::chrono::system_clock::now().time_since_epoch().count()), d(0, RAND_MAX),
++            : g((unsigned)std::rand() + 1u), d(0, RAND_MAX),
+               pm1(-1.f, 1.f), z1(0.f, 1.f), u32(0, 0xFFFFFFFF)
+         {
+         }
+diff --git a/src/common/SurgeSynthesizer.cpp b/src/common/SurgeSynthesizer.cpp
+index fc14d5d..fdd6ad4 100644
+--- a/src/common/SurgeSynthesizer.cpp
++++ b/src/common/SurgeSynthesizer.cpp
+@@ -83,7 +83,6 @@ SurgeSynthesizer::SurgeSynthesizer(PluginLayer *parent, const std::string &suppl
+         }
+     }
+ 
+-    srand((unsigned)time(nullptr));
+     // TODO: FIX SCENE ASSUMPTION
+     memset(storage.getPatch().scenedata[0], 0, sizeof(pdata) * n_scene_params);
+     memset(storage.getPatch().scenedata[1], 0, sizeof(pdata) * n_scene_params);
+diff --git a/src/common/dsp/effects/chowdsp/spring_reverb/SpringReverbProc.cpp b/src/common/dsp/effects/chowdsp/spring_reverb/SpringReverbProc.cpp
+index a78b4c8..d9e7b84 100644
+--- a/src/common/dsp/effects/chowdsp/spring_reverb/SpringReverbProc.cpp
++++ b/src/common/dsp/effects/chowdsp/spring_reverb/SpringReverbProc.cpp
+@@ -36,7 +36,7 @@ namespace chowdsp
+ {
+ SpringReverbProc::SpringReverbProc()
+ {
+-    std::random_device rd;
++    auto rd = [] { return (unsigned)std::rand() + 1u; }; // follows srand, so that it can be seeded
+     auto gen01 = std::minstd_rand(rd());
+     std::uniform_real_distribution<float> distro01(0.0f, 1.0f);
+     urng01 = std::bind(distro01, gen01);
+diff --git a/src/common/dsp/effects/chowdsp/tape/ChewProcessor.cpp b/src/common/dsp/effects/chowdsp/tape/ChewProcessor.cpp
+index b433414..3477d02 100644
+--- a/src/common/dsp/effects/chowdsp/tape/ChewProcessor.cpp
++++ b/src/common/dsp/effects/chowdsp/tape/ChewProcessor.cpp
+@@ -27,7 +27,7 @@ namespace chowdsp
+ 
+ ChewProcessor::ChewProcessor()
+ {
+-    std::random_device rd;
++    auto rd = [] { return (unsigned)std::rand() + 1u; }; // follows srand, so that it can be seeded
+     auto gen02 = std::minstd_rand(rd());
+     std::uniform_real_distribution<float> distro02(0.0f, 2.0f);
+     urng02 = std::bind(distro02, gen02);
+diff --git a/src/common/dsp/effects/chowdsp/tape/DegradeNoise.h b/src/common/dsp/effects/chowdsp/tape/DegradeNoise.h
+index 7586d0f..4217660 100644
+--- a/src/common/dsp/effects/chowdsp/tape/DegradeNoise.h
++++ b/src/common/dsp/effects/chowdsp/tape/DegradeNoise.h
+@@ -34,7 +34,7 @@ class DegradeNoise
+   public:
+     DegradeNoise()
+     {
+-        std::random_device rd;
++        auto rd = [] { return (unsigned)std::rand() + 1u; }; // follows srand, so that it can be seeded
+         auto gen = std::minstd_rand(rd());
+         std::uniform_real_distribution<float> distro(-0.5f, 0.5f);
+         urng = std::bind(distro, gen);
+diff --git a/src/common/dsp/effects/chowdsp/tape/DegradeProcessor.cpp b/src/common/dsp/effects/chowdsp/tape/DegradeProcessor.cpp
+index d53b4fb..805aee4 100644
+--- a/src/common/dsp/effects/chowdsp/tape/DegradeProcessor.cpp
++++ b/src/common/dsp/effects/chowdsp/tape/DegradeProcessor.cpp
+@@ -26,7 +26,7 @@ namespace chowdsp
+ 
+ DegradeProcessor::DegradeProcessor()
+ {
+-    std::random_device rd;
++    auto rd = [] { return (unsigned)std::rand() + 1u; }; // follows srand, so that it can be seeded
+     auto gen = std::minstd_rand(rd());
+     std::uniform_real_distribution<float> distro(-0.5f, 0.5f);
+     urng = std::bind(distro, gen);
+diff --git a/src/surge-python/surgepy.cpp b/src/surge-python/surgepy.cpp
+index e6a853c..d55b61c 100644
+--- a/src/surge-python/surgepy.cpp
++++ b/src/surge-python/surgepy.cpp
+@@ -24,7 +24,9 @@
+ #include <pybind11/stl.h>
+ 
+ #include <cmath>
++#include <cstdlib>
+ #include <optional>
++#include <random>
+ #include <sstream>
+ #include <thread>
+ #include <utility>
+@@ -1784,13 +1786,27 @@ class SurgeSynthesizerWithPythonExtensions : public SurgeSynthesizer
+         return storage.tuningApplicationMode;
+     }
+ 
++    double getTempo() const { return time_data.tempo; }
++    void setTempo(double bpm)
++    {
++        if (!(bpm > 0))
++            throw std::invalid_argument("The tempo must be positive!");
++        time_data.tempo = bpm;
++    }
++
++    double getSongPosition() const { return time_data.ppqPos; }
++    void setSongPosition(double beats) { time_data.ppqPos = beats; }
++
+     void setMPEEnabled(bool m) { storage.mpeEnabled = m; }
+ 
+     bool getMPEEnabled() const { return storage.mpeEnabled; }
+ };
+ 
+-SurgeSynthesizer *createSurge(float sr)
++SurgeSynthesizer *createSurge(float sr, std::optional<unsigned int> seed)
+ {
++    // Every generator in the engine takes its own seed from std::rand
++    std::srand(seed ? *seed : std::random_device{}());
++
+     if (spysetup_parent == nullptr)
+         spysetup_parent = std::make_unique<PythonPluginLayerProxy>();
+     auto surge = new SurgeSynthesizerWithPythonExtensions(spysetup_parent.get());
+@@ -1808,7 +1824,9 @@ PYBIND11_MODULE(surgepy, m)
+ #endif
+ {
+     m.doc() = "Python bindings for Surge XT Synthesizer";
+-    m.def("createSurge", &createSurge, "Create a Surge XT instance", py::arg("sampleRate"));
++    m.def("createSurge", &createSurge,
++          "Create a Surge XT instance. With a seed, everything random is the same every time.",
++          py::arg("sampleRate"), py::arg("seed") = py::none());
+     m.def(
+         "getVersion", []() { return Surge::Build::FullVersionStr; }, "Get the version of Surge XT");
+     py::class_<SurgeSynthesizer::ID>(m, "SurgeSynthesizer_ID")
+@@ -2028,6 +2046,12 @@ PYBIND11_MODULE(surgepy, m)
+         .def("remapToStandardKeyboard",
+              &SurgeSynthesizerWithPythonExtensions::remapToStandardKeyboard,
+              "Return to standard C-centered keyboard mapping")
++        .def_property("tempo", &SurgeSynthesizerWithPythonExtensions::getTempo,
++                      &SurgeSynthesizerWithPythonExtensions::setTempo,
++                      "Tempo in BPM, for everything that is tempo synced.")
++        .def_property("songPosition", &SurgeSynthesizerWithPythonExtensions::getSongPosition,
++                      &SurgeSynthesizerWithPythonExtensions::setSongPosition,
++                      "Position in quarter notes. processMultiBlock moves it on.")
+         .def_property("mpeEnabled", &SurgeSynthesizerWithPythonExtensions::getMPEEnabled,
+                       &SurgeSynthesizerWithPythonExtensions::setMPEEnabled)
+         .def_property("tuningApplicationMode",
+diff --git a/libs/sst/sst-basic-blocks/include/sst/basic-blocks/dsp/RNG.h b/libs/sst/sst-basic-blocks/include/sst/basic-blocks/dsp/RNG.h
+index 289b7ec..d738cc7 100644
+--- a/libs/sst/sst-basic-blocks/include/sst/basic-blocks/dsp/RNG.h
++++ b/libs/sst/sst-basic-blocks/include/sst/basic-blocks/dsp/RNG.h
+@@ -24,6 +24,7 @@
+  * https://github.com/surge-synthesizer/sst-basic-blocks
+  */
+ 
++#include <cstdlib>
+ #include <random>
+ #include <chrono>
+ 
+@@ -35,7 +36,7 @@ namespace sst::basic_blocks::dsp
+ struct RNG
+ {
+     RNG()
+-        : g(std::chrono::system_clock::now().time_since_epoch().count()), dg(525600 + 8675309),
++        : g((uint32_t)std::rand()), dg(525600 + 8675309),
+           pm1(-1.f, 1.f), z1(0.f, 1.f), gauss(0.f, .33333f), u32(0, 0xFFFFFFFF), b(.5), tern(-1, 1)
+     {
+     }
+@@ -46,7 +47,7 @@ struct RNG
+     {
+     }
+ 
+-    void reseedWithClock() { g.seed(std::chrono::system_clock::now().time_since_epoch().count()); }
++    void reseedWithClock() { g.seed((uint32_t)std::rand()); }
+     void reseed(uint32_t seed) { g.seed(seed); }
+     void reseedForDisplay() { dg.seed(525600 + 8675309); }
+ 
