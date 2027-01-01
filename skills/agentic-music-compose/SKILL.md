@@ -20,7 +20,7 @@ uv run python -c "import studio; print(studio.__path__[0])"
 - `score.py`: notation (module docstring), `Section`, `Part` and its `mel`, `grid`, `roll`, `curve`, `pedal`
 - `harmony.py`: the chord qualities that exist (`Q`), `voicing`, `walk`, `transpose`
 - `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`; `tuning.py`: the manner of a singer (newer versions)
-- `instruments.py`: synthesized instruments (supersaws, 808, drums, risers); `synth.py`: the blocks to write your own. Older
+- `instruments.py`: synthesized instruments (supersaws, 808, drums, risers, a voice sampler); `synth.py`: the blocks to write your own. Older
   versions lack them
 - `build.py`: options, and the names it reads from `song.py`
 

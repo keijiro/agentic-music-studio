@@ -4,16 +4,21 @@
 
 The defaults are a starting point. Every argument after the star is there to be changed for the song. Levels are of no
 importance, since the mixer matches the loudness. The drums ignore the key of a note, but for the open hat: give each of them a
-part of its own. All of them follow the velocity, most of them in tone as well.
+part of its own. All of them follow the velocity, most of them in tone as well. The sampler needs VOICEVOX, and a credit for its
+singer.
 """
 from __future__ import annotations
 
 import numpy as np
 from scipy.ndimage import uniform_filter1d
 
+from . import voicevox
 from .mix import chorus, eq
-from .synth import (SR, TAU, along, clock, ease, hz, layer, line, moving, notes, panned, pulse, put, saturate, saw, spot, squash, stereo,
-                    sway, unison)
+from .score import morae
+from .synth import (SR, TAU, along, clock, ease, hz, layer, line, moving, notes, panned, pulse, put, rms, saturate, saw, spot, squash,
+                    stereo, sway, unison)
+from .tuning import delivery
+from .voice import phoneme
 
 
 # ---- chords ------------------------------------------------------------------------------------------------
@@ -101,6 +106,60 @@ def pluck(part, n, *, damp=5.0, ring=0.32, partials=18):
         y = np.sin(TAU * h * f * t + rng.uniform(0, 0.6, h.shape)) / h * np.exp(-t * (1 / ring + damp * (h - 1) * (1.5 - min(v, 1.2))))
         return panned(y.sum(axis=0) * np.minimum(1, t / 0.0015) * v ** 1.5, 0.6 * np.sin(f))
     return notes(part, n, tone, 0.12)
+
+
+# ---- voices ------------------------------------------------------------------------------------------------
+def _mora(mora, key, singer, seconds):
+    """One sung mora, as flat as a keyboard -> its samples, all at one level, and how many of them come before the beat"""
+    beat, flat = round(0.4 * SR), delivery(keep=0, vib=0, scoop=0, leap=0, snap=0, slide=0)
+    y = voicevox.sing([(0.4, 0.4 + seconds, key, mora, 100)], round((seconds + 1) * SR), singer, flat)[:, :1]
+    y = eq(y, [("hp", 170)])[:, 0]
+    level, first = np.sqrt(np.maximum(uniform_filter1d(y ** 2, 240), 0)), beat - round(0.15 * SR)
+    usual = np.median(level[beat + round(0.1 * SR):beat + round(0.5 * SR)])
+    onset = first + np.argmax(level[first:beat + 1] > 0.02 * usual) if level[first:beat + 1].max() > 0.02 * usual else beat
+    lead = max(round(0.012 * SR), beat - onset + round(0.004 * SR))         # consonants begin up to 90 ms before the beat
+    y = y[beat - lead:beat + round(seconds * SR)]
+    y = y * np.minimum(1, np.arange(len(y)) / 60) * np.minimum(1, np.arange(len(y))[::-1] / 900)
+    return y / rms(y) * 0.1, lead
+
+
+def sampler(part, n, *, words, singer="春日部つむぎ", mouth=0, tail=0.03, push=5, glide=0.0, wall=0.25, snap=0.75):
+    """A VOICEVOX singer cut into morae, which are played at any pitch: chopped voices, scat, and with words="う", snap=0, tail=0.25
+    a choir. Every beat that is struck takes the next mora of words, and a small っ is a rest. Each mora is recorded at the pitch
+    that is needed, so that the voice stays the same; above voicevox.CEILING it gets younger.
+    mouth: semitones by which the mouth is smaller   snap: how far a mora falls away after its attack   tail: release in seconds
+    glide: seconds of the slide from the note before   push: saturation in dB   wall: depth of the compressor"""
+    if not voicevox.available():
+        raise RuntimeError("The sampler requires VOICEVOX Core and s0.vvm. See README.md.")
+    spoken, last = [], "a"
+    for mora in morae(words):
+        c, last = phoneme(mora, last)
+        spoken.append(None if c == "Q" else voicevox.VOWELS[last] if mora == "ー" else mora)
+    if not any(spoken):
+        raise ValueError(f"{part.section.name}/{part.name}: no kana in the words {words!r}")
+    struck, recorded, out = {}, {}, np.zeros(n)
+    for a, b, key, v, note in part.played:
+        struck.setdefault(round(note.t, 4), []).append((a, b, key, v))
+    chords = [struck[t] for t in sorted(struck)]
+    for j, chord in enumerate(chords):
+        mora = spoken[j % len(spoken)]
+        for a, b, key, v in chord if mora else ():
+            sung = min(key - round(mouth), voicevox.CEILING)
+            k = 2 ** ((key - sung) / 12)
+            need = (b - a + tail) * k
+            take = mora, sung, singer, 0.8 if b - a < 0.5 and need < 0.75 else 2.6 if need < 2.5 else float(np.ceil(need)) + 1
+            if take not in recorded:
+                recorded[take] = _mora(*take)
+            s, lead = recorded[take]
+            m = round((b - a + tail) * SR + lead / k)
+            t, bend = np.arange(m) / SR, np.zeros(m)
+            if glide and j:
+                bend = np.clip(max(x[2] for x in chords[j - 1]) - key, -5, 5) * np.exp(-t / glide)
+            y = np.interp(np.cumsum(k * 2 ** (bend / 12)) - k, np.arange(len(s)), s, right=0)
+            y *= 1 - snap * ease((t - lead / k / SR - 0.05) / 0.22)
+            put(out, y * np.clip((m - np.arange(m)) / (tail * SR), 0, 1) * (v / 100) ** 1.2, spot(a) - round(lead / k))
+    y = saturate(eq(stereo(out), [("hp", 200), ("hs", 6000, 1.5)]), push)
+    return chorus(squash(y, wall) if wall else y, 0.3, rate=0.7, depth=0.0014)
 
 
 # ---- bass: one note at a time ------------------------------------------------------------------------------

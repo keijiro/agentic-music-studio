@@ -1,14 +1,17 @@
 """The ready-made instruments: what each of them promises, and that none breaks at the edges. Nothing here needs the SoundFont."""
 import inspect
+import tempfile
 import unittest
 from functools import partial
+from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 from studio import instruments as ins
-from studio import synth
+from studio import mix, synth, voicevox
 from studio.score import Section
-from studio.synth import PRE, SR, hz, spot
+from studio.synth import PRE, SR, TAU, hz, spot
 
 ALL = "saws pad glass chip pluck sub rubber kick snare clap snap hats riser impact".split()
 DRUMS = "kick snare clap snap hats".split()
@@ -40,7 +43,7 @@ def cents(f, key):
 class InstrumentTests(unittest.TestCase):
     def test_every_instrument(self):
         listed = {k for k, f in vars(ins).items() if inspect.isfunction(f) and f.__module__ == ins.__name__}
-        self.assertEqual(listed, set(ALL))
+        self.assertEqual({k for k in listed if k[0] != "_"}, {*ALL, "sampler"})
         for name in ALL:
             with self.subTest(name):
                 f = getattr(ins, name)
@@ -122,6 +125,94 @@ class DrumTests(unittest.TestCase):
             f = getattr(ins, name)
             soft, loud = (np.abs(play(f, t)[1]).max() for t in ("C4:4?", "C4:4!"))
             self.assertGreater(loud, soft)
+
+
+class Singer:
+    """In the place of voicevox.sing: a tone at the written pitch that starts on the beat, behind a consonant of noise"""
+    CONSONANTS = {"さ": 0.085, "か": 0.045, "あ": 0, "い": 0, "ア": 0}
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, notes, n, singer, tune):
+        (a, b, key, mora, _), = notes
+        self.calls.append((mora, key, round(b - a, 2)))
+        voicevox.used.add(singer)
+        t, out = np.arange(n) / SR, np.zeros(n)
+        vowel, noise = (t >= a) & (t < b), (t >= a - self.CONSONANTS[mora]) & (t < a)
+        out[vowel] = 0.1 * np.sin(TAU * float(hz(key)) * (t[vowel] - a))
+        out[noise] = 0.03 * np.random.default_rng(1).normal(size=noise.sum())
+        return np.repeat(out[:, None], 2, axis=1)
+
+
+class SamplerTests(unittest.TestCase):
+    def setUp(self):
+        self.sing = Singer()
+        for name, value in (("sing", self.sing), ("available", lambda: True)):
+            patch = mock.patch.object(voicevox, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        voicevox.used.clear()
+
+    def play(self, words, text, *, part={}, **args):
+        return play(partial(ins.sampler, words=words, **{"snap": 0, "wall": 0} | args), text, **part)[1]
+
+    def morae(self, *args, **kw):
+        self.play(*args, **kw)
+        return [c[0] for c in self.sing.calls]
+
+    def test_words_go_round(self):
+        self.assertEqual(self.morae("さか", "A4:1 B4 C5 D5"), ["さ", "か", "さ", "か"])
+
+    def test_one_mora_for_a_chord(self):
+        self.assertEqual(self.morae("さか", "A4+C5+E5:2 B4:2", part=dict(strum=15)), ["さ", "さ", "さ", "か"])
+
+    def test_long_marks_and_rests(self):
+        self.assertEqual(self.morae("かーっ", "A4:1 B4 C5 D5"), ["か", "ア", "か"])
+        x = self.play("かっ", "A4:1 B4 r:2")
+        self.assertLess(synth.rms(x[spot(0.6):spot(0.9)]), 0.01 * synth.rms(x[spot(0.1):spot(0.4)]))
+
+    def test_recorded_once(self):
+        self.assertEqual(len(self.morae("あ", "A4:1 A4 A4 B4")), 2)
+
+    def test_pitch(self):
+        for text, mouth, sung, heard in (("A4:4", 0, 69, 69), ("A4:4", 2, 67, 69), ("A4:4", -3, 72, 69), ("C6:4", 0, 79, 84),
+                                         ("C6:4", 7, 77, 84)):
+            with self.subTest((text, mouth)):
+                x = self.play("か", text, mouth=mouth)
+                self.assertEqual(self.sing.calls[-1][1], sung)
+                self.assertLess(abs(cents(peak(x, 0.5), heard)), 5)
+
+    def test_vowel_is_on_the_beat(self):
+        """However long the consonant is, which is heard before it, and however fast the mora is played"""
+        for mora, seconds in self.sing.CONSONANTS.items():
+            for mouth in (0, 5):
+                with self.subTest((mora, mouth)):
+                    x = self.play(mora, "r:1 A3:1 r:2", mouth=mouth, push=0)
+                    tone = np.abs(np.convolve(x[:, 0], np.exp(-1j * TAU * 220 * np.arange(960) / SR), "same"))
+                    half = np.argmax(tone > 0.5 * np.median(tone[spot(0.6):spot(0.8)])) / SR - PRE
+                    self.assertAlmostEqual(half, 0.5, delta=0.006)
+                    loud = np.argmax(np.abs(x[:, 0]) > 0.02 * np.abs(x).max()) / SR - PRE
+                    self.assertAlmostEqual(loud, 0.5 - seconds / 2 ** (mouth / 12), delta=0.014)
+
+    def test_long_notes_last(self):
+        x = self.play("あ", "A4:12", part=dict(bars=3))
+        self.assertGreater(synth.rms(x[spot(5.5):spot(5.9)]), 0.5 * synth.rms(x[spot(1):spot(2)]))
+
+    def test_credit(self):
+        p, _ = play(partial(ins.sampler, words="か"), "A4:4")
+        p.synth = partial(ins.sampler, words="か")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(synth, "CACHE", Path(folder)):
+            for _ in range(2):                                      # played, and then read from the cache
+                mix.mix_section(p.section, {"x": None})
+                self.assertEqual(p.voices, ["春日部つむぎ"])
+        self.assertEqual(len(self.sing.calls), 2)                   # once above, once in the first mix
+
+    def test_mistakes(self):
+        with self.assertRaisesRegex(ValueError, "no kana"):
+            self.play("la la", "A4:4")
+        with mock.patch.object(voicevox, "available", lambda: False), self.assertRaisesRegex(RuntimeError, "README"):
+            self.play("か", "A4:4")
 
 
 if __name__ == "__main__":

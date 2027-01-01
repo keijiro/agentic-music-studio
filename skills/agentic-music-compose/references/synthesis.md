@@ -16,6 +16,7 @@ s.part("bass", (0, 81), synth=partial(rubber, decay=0.2, peak=1800), level=-9, r
 | --- | --- |
 | Chords | `saws` supersaws with a filter and a compressor, `pad` soft and slow |
 | Small and pitched | `glass` music box, `chip` pulse wave of a console, `pluck` from a muted synth to a harpsichord |
+| Voices | `sampler` plays a VOICEVOX singer, cut into morae: chops, scat, choirs |
 | Bass | `sub` 808, `rubber` saws behind an elastic filter, to be played above a `sub` or alone |
 | Drums | `kick`, `snare`, `clap`, `snap`, `hats` |
 | Transitions | `riser` up or `down`, `impact` |
@@ -28,6 +29,10 @@ s.part("bass", (0, 81), synth=partial(rubber, decay=0.2, peak=1800), level=-9, r
 - Keep the lowest octave for one part at a time. `rubber` reaches an octave below its notes: high-pass it at about 80 Hz when a
   `sub` plays too, and never lower than 30 Hz. Leave both without reverb.
 - `hats` are as loud at 20 kHz as at 8 kHz. Darken them with `eq` if the report shows too much `air`.
+- `sampler` takes `words` in kana, one mora for every beat that is struck, around and around: `words="ぱぱぱら"`. A chord sings the
+  same mora, っ is a rest. A choir is `words="う", snap=0, tail=0.25, push=2, wall=0.5` on held chords. Each mora is sung once for
+  every pitch, so the first build takes longer, and the takes stay in `build/voice/`.
+- **The singer of a `sampler` needs a credit**, in the off-vocal version too. The build adds it to the tags; tell the user.
 - `wob` lets `saws`, `pad` and `rubber` breathe: `[(from beat, to beat, pulses per beat, depth), ...]`.
 
 ## Instruments of your own

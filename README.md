@@ -58,11 +58,11 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 オフボーカル版に残る声のサンプルも対象です。ビルドの最後に、版ごとのコメントが表示されます。
 記譜の書式は `src/studio/score.py` の先頭にあります。音色は 0 始まりの `(バンク, プログラム)` で指定し、ドラムは `(128, キット)` と `drum=True` を使います。
 
-パートに `synth=` で関数を渡すと、SoundFont の代わりにその関数が演奏します。スーパーソウ、808、ドラム、ライザーなど 14 種の楽器を
-`src/studio/instruments.py` に用意しています。自作するときに使うオシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
+パートに `synth=` で関数を渡すと、SoundFont の代わりにその関数が演奏します。スーパーソウ、808、ドラム、ライザーなど 14 種の楽器と、VOICEVOX の声を
+刻んで鳴らすサンプラーを `src/studio/instruments.py` に用意しています。自作するときに使うオシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
 書き方は先頭の説明と [skill の資料](skills/agentic-music-compose/references/synthesis.md)にまとめています。
 
-歌のパートに `mix["tune"] = delivery()` を指定すると、VOICEVOX の音程と、短い母音や歌い出しの子音の長さを整えます。
+歌のパートに `mix["tune"] = delivery()` を指定すると、VOICEVOX の音程と、短い母音や歌い出しの長さを整えます。
 ビブラートやしゃくりなどの歌い方は引数で変えられます。説明は `src/studio/tuning.py` にあります。
 `mix["mouth"] = 2` のように半音単位で指定すると、音程と長さはそのままで声が若くなります。負の値では大人びた声になります。
 

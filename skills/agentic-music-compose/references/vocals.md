@@ -42,8 +42,8 @@
 
 ## Tuning
 
-- Start with `mix["tune"] = studio.tuning.delivery()`, if the installed version has it. It gives short vowels and opening
-  consonants the time that they need and keeps the voice in tune. Its arguments are the manner of the singer, so choose them for
+- Start with `mix["tune"] = studio.tuning.delivery()`, if the installed version has it. It gives short vowels and the
+  first sound of a phrase the time that they need and keeps the voice in tune. Its arguments are the manner of the singer, so choose them for
   the song: `keep`, `vib`, `rate`, `scoop`, `leap`, `snap`, `slide`, `even`, `hold`, `level` are explained in the docstring.
 - `mix["mouth"] = 2` makes the singer younger: a mouth that is two semitones smaller, at the same pitch and time. It soon gets
   thin, so try 1 or 2, and compare with 0 before you keep it. Below 0 the voice is more grown-up. Vibrato and scoops become
