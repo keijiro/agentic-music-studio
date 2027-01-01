@@ -20,7 +20,8 @@ uv run python -c "import studio; print(studio.__path__[0])"
 - `score.py`: notation (module docstring), `Section`, `Part` and its `mel`, `grid`, `roll`, `curve`, `pedal`
 - `harmony.py`: the chord qualities that exist (`Q`), `voicing`, `walk`, `transpose`
 - `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`
-- `synth.py`: instruments written in Python, if the installed version has it
+- `instruments.py`: synthesized instruments (supersaws, 808, drums, risers); `synth.py`: the blocks to write your own. Older
+  versions lack them
 - `build.py`: options, and the names it reads from `song.py`
 
 Do not edit the installed copy. If the engine itself needs a change, make it in the engine repository, commit, and move the
@@ -71,4 +72,4 @@ When the user asks for a change, keep a copy of the old `dist/` files first, so 
 - [references/arrangement-and-mix.md](references/arrangement-and-mix.md): read before choosing patches, voicing chords, or
   setting levels and effects.
 - [references/vocals.md](references/vocals.md): read before writing any part with lyrics.
-- [references/synthesis.md](references/synthesis.md): read before writing an instrument of your own (`Part(synth=...)`).
+- [references/synthesis.md](references/synthesis.md): read before using a synthesized instrument or writing one (`Part(synth=...)`).

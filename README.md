@@ -58,7 +58,8 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 オフボーカル版に残る声のサンプルも対象です。ビルドの最後に、版ごとのコメントが表示されます。
 記譜の書式は `src/studio/score.py` の先頭にあります。音色は 0 始まりの `(バンク, プログラム)` で指定し、ドラムは `(128, キット)` と `drum=True` を使います。
 
-パートに `synth=` で関数を渡すと、SoundFont の代わりにその関数が演奏します。オシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
+パートに `synth=` で関数を渡すと、SoundFont の代わりにその関数が演奏します。スーパーソウ、808、ドラム、ライザーなど 14 種の楽器を
+`src/studio/instruments.py` に用意しています。自作するときに使うオシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
 書き方は先頭の説明と [skill の資料](skills/agentic-music-compose/references/synthesis.md)にまとめています。
 
 ## コマンド

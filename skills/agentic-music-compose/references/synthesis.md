@@ -1,7 +1,38 @@
-# Instruments of your own
+# Synthesized instruments
 
 GeneralUser GS is a General MIDI set. Supersaws, 808s, deep kicks, filter sweeps, sampled voices and noises that belong to the
-story of a song are better synthesized. Write them in the song, as functions, and give them to a part as its `synth`.
+story of a song are better synthesized. A part that has a `synth` is played by a Python function. `studio/instruments.py` has the
+common ones, if the installed version includes it; write the others in the song.
+
+## Ready-made instruments
+
+```python
+from studio.instruments import kick, rubber, saws
+
+s.part("bass", (0, 81), synth=partial(rubber, decay=0.2, peak=1800), level=-9, rev=0, eq=[("hp", 80)])
+```
+
+| | |
+| --- | --- |
+| Chords | `saws` supersaws with a filter and a compressor, `pad` soft and slow |
+| Small and pitched | `glass` music box, `chip` pulse wave of a console, `pluck` from a muted synth to a harpsichord |
+| Bass | `sub` 808, `rubber` saws behind an elastic filter, to be played above a `sub` or alone |
+| Drums | `kick`, `snare`, `clap`, `snap`, `hats` |
+| Transitions | `riser` up or `down`, `impact` |
+
+- The docstrings explain the arguments. Change them: defaults that are left alone make every song sound like the one before.
+- Every drum needs a part of its own with `drum=True`. The key is ignored, except that A#2 opens the `hats`. `snare` and `hats` mix
+  in the drum kit of the patch, by `sample`.
+- `sub` and `rubber` play one note at a time. They slide into the next note with `~` or `legato=True`.
+- A note of `riser` is the whole sweep: let it end where the next part of the song starts. `impact` rings for about two seconds.
+- Keep the lowest octave for one part at a time. `rubber` reaches an octave below its notes: high-pass it at about 80 Hz when a
+  `sub` plays too, and never lower than 30 Hz. Leave both without reverb.
+- `hats` are as loud at 20 kHz as at 8 kHz. Darken them with `eq` if the report shows too much `air`.
+- `wob` lets `saws`, `pad` and `rubber` breathe: `[(from beat, to beat, pulses per beat, depth), ...]`.
+
+## Instruments of your own
+
+Write them as functions in the song, and give them to a part as its `synth`.
 
 ```python
 # songs/my_song/instruments.py
