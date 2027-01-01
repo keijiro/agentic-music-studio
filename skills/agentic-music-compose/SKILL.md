@@ -65,6 +65,10 @@ say what to listen for. `--at <label>,<m:ss>` chooses the places. Only the last 
 own: the WAV and the MP3 from `dist/`, and `build/<song>/marks.json`. Then name its WAV with `--before`. Versions of the engine
 without `studio.ab` keep nothing, so copy `dist/` there.
 
+The caches grow by gigabytes while a song is written. `uv run python -m studio.prune` (newer versions) lists the files that the
+scores no longer use. Show the user the list, and delete them (`--delete`) only when they agree. Never clean `build/` by hand:
+`build/voice/` holds takes that cannot be made again.
+
 ## Reading the report
 
 - `... is outside <chord>`: a long note against the written chord. Usually a real mistake, in the note or in the chart.

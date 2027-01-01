@@ -81,11 +81,16 @@ def _engine_key():
     return digest.digest()
 
 
+def stem_file(part: Part, data=None):
+    """Where the stem of a part is kept, whether it is there or not"""
+    key = hashlib.sha256(_engine_key() + (data or stem_midi(part))).hexdigest()[:16]
+    return CACHE / f"{part.section.name}.{part.name}.{key}.wav"
+
+
 def _stem_path(part: Part):
     data = stem_midi(part)
-    key = hashlib.sha256(_engine_key() + data).hexdigest()[:16]
+    wav = stem_file(part, data)
     CACHE.mkdir(parents=True, exist_ok=True)
-    wav = CACHE / f"{part.section.name}.{part.name}.{key}.wav"
     if not wav.exists():
         mid = wav.with_suffix(".mid")
         mid.write_bytes(data)

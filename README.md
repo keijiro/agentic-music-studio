@@ -87,6 +87,7 @@ uv run python -m studio.build songs/my_song            # dist/ に WAV、MP3、M
 uv run python -m studio.build songs/my_song --check    # 譜面の検査、旋律の統計、ピアノロールのみ
 uv run python -m studio.ab songs/my_song               # 前の版と今の版を、音量を揃えて交互に並べる
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
+uv run python -m studio.prune                          # 使われなくなったキャッシュを一覧にする（--delete で削除）
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
 ```
 
@@ -95,6 +96,7 @@ uv run python -m studio.sf2 guitar                     # 音色を名前で探�
 
 `build/` にはパート別のステム、シンセサイザーの演奏、VOICEVOX のフレーズ、波形やピアノロールの画像を保存します。
 歌声の推論結果は毎回わずかに変わるため、同じテイクを残したい場合は `build/voice/` を保管してください。
+ステムと演奏のキャッシュは、譜面を直すたびに増えます。`studio.prune` は今の譜面が使わないものだけを選びます。`build/voice/` と、歌声を含む演奏は対象外です。
 
 ## セットアップ
 

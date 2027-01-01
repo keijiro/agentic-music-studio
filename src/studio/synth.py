@@ -108,15 +108,19 @@ def _key(part, stem):
     return hashlib.sha256(stem_midi(part) + text.encode()).hexdigest()[:16]
 
 
+def sound_file(part, stem=None):
+    """Where the sound of a part with a synth is kept, whether it is there or not. Raises _Opaque if it cannot be kept."""
+    return CACHE / f"{part.section.name}.{part.name}.{_key(part, stem)}.npz"
+
+
 def play(part, stem=None):
     """The sound of a part with a synth -> stereo samples. stem: the file that the SoundFont played, for instruments that want it."""
     try:
-        key = _key(part, stem)
+        path = sound_file(part, stem)
     except _Opaque as e:
         print(f"!! {part.section.name}/{part.name}: its synth refers to an object ({e}) and has to play again in every build")
-        key = None
-    path = CACHE / f"{part.section.name}.{part.name}.{key}.npz"
-    if key and path.exists():
+        path = None
+    if path and path.exists():
         with np.load(path) as f:
             voicevox.used.update(f["voices"].tolist())
             return f["y"].astype(float)
@@ -127,7 +131,7 @@ def play(part, stem=None):
     voicevox.used.update(others)
     if y.ndim != 2 or y.shape[1] != 2 or not np.isfinite(y).all():
         raise ValueError(f"{part.section.name}/{part.name}: the synth has to return finite stereo samples, not {y.shape}")
-    if key:
+    if path:
         CACHE.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=CACHE) as folder:
             tmp = Path(folder) / path.name
