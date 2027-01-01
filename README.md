@@ -76,9 +76,13 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 ```sh
 uv run python -m studio.build songs/my_song            # dist/ に WAV、MP3、MIDI を書き出す
 uv run python -m studio.build songs/my_song --check    # 譜面の検査とピアノロールのみ
+uv run python -m studio.ab songs/my_song               # 前の版と今の版を、音量を揃えて交互に並べる
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
 ```
+
+ビルドで音が変わると、置き換わる前のマスターが `build/<曲>/previous/` に残ります。`studio.ab` はそれと `dist/` を比べ、違いの大きい所を選んで
+`build/<曲>/ab.mp3` に書き出します。`--at サビ1,1:31` で場所を、`--before` で比べる相手の WAV を指定できます。
 
 `build/` にはパート別のステム、シンセサイザーの演奏、VOICEVOX のフレーズ、波形やピアノロールの画像を保存します。
 歌声の推論結果は毎回わずかに変わるため、同じテイクを残したい場合は `build/voice/` を保管してください。

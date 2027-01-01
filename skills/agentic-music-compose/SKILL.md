@@ -56,7 +56,12 @@ Rules that belong to one song go into that project's own CLAUDE.md or AGENTS.md.
    horizontal lines (ringing resonances).
 6. **Report** what you measured and what you could not judge. Ask the user to listen, and name the times worth checking.
 
-When the user asks for a change, keep a copy of the old `dist/` files first, so that both versions can be compared.
+When the user asks for a change, let them compare. `uv run python -m studio.ab songs/<name>` writes `build/<song>/ab.mp3`: the
+places that differ the most, old (A) and new (B) in turn at the same loudness. Pass on the times and labels that it prints, and
+say what to listen for. `--at <label>,<m:ss>` chooses the places. Only the last different master is kept, in
+`build/<song>/previous/`. Before a change that takes several builds, copy the version that the user knows to a folder of its
+own: the WAV and the MP3 from `dist/`, and `build/<song>/marks.json`. Then name its WAV with `--before`. Versions of the engine
+without `studio.ab` keep nothing, so copy `dist/` there.
 
 ## Reading the report
 

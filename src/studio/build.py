@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import argparse
+import filecmp
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -59,6 +61,28 @@ def comment(song, parts, offvocal=False):
     return text + (f" / Voices: {', '.join(missing)}" if missing else "")
 
 
+def _set_aside(name, out):
+    """Copy the master that is about to be replaced, with its tags and marks -> the folder, or None if there is no master yet"""
+    spare = out / "previous.new"
+    shutil.rmtree(spare, ignore_errors=True)
+    if not (DIST / f"{name}.wav").exists():
+        return None
+    spare.mkdir()
+    for file in (DIST / f"{name}.wav", DIST / f"{name}.mp3", out / "marks.json"):
+        if file.exists():
+            shutil.copy2(file, spare)
+    return spare
+
+
+def _keep(spare, name, out):
+    """Keep it for studio.ab if the new master sounds different. Building the same again does not push out an older version."""
+    if spare and filecmp.cmp(spare / f"{name}.wav", DIST / f"{name}.wav", shallow=False):
+        shutil.rmtree(spare)
+    elif spare:
+        shutil.rmtree(out / "previous", ignore_errors=True)
+        spare.rename(out / "previous")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("song")
@@ -88,6 +112,7 @@ def main():
     skip = getattr(song, "SKIP", 0.0)           # seconds trimmed from the front (a silent pickup bar)
     singers = [p for s in secs for p in json.loads((out / f"{s.name}.voices.json").read_text()).values()]
     tags = []
+    spare = _set_aside(song.NAME, out)
     versions = [("", "")] + ([(".band", "-offvocal")] if getattr(song, "OFFVOCAL", False) else [])
     for src, suffix in versions[::-1]:
         raw, offs = mix.assemble(secs, [sf.read(out / f"{s.name}{src}.wav")[0] for s in secs])
@@ -102,6 +127,7 @@ def main():
     render.full_midi(secs, offs, DIST / f"{song.NAME}.mid")
     marks = [(max(0.0, o + s.time((bar - 1) * s.meter)), label) for o, s in zip(offs, secs) for bar, label in (s.marks or [(1, s.title)])]
     (out / "marks.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1))
+    _keep(spare, song.NAME, out)
     listen.overview(y, marks, out / "overview.png")
     print(f"== master  {len(y) / render.SR:.1f} s, {mix.lufs(y):.1f} LUFS, balance "
           + "  ".join(f"{k} {v:.1f}" for k, v in listen.balance(y).items()))
