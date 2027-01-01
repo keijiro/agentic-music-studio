@@ -23,5 +23,7 @@ PROJECT = find_project(Path.cwd().resolve())
 HOME = Path(os.environ.get("STUDIO_HOME") or "~/.local/share/agentic-music-studio").expanduser().resolve()
 BUILD = PROJECT / "build"
 DIST = PROJECT / "dist"
-SF2 = asset(PROJECT, HOME, "soundfonts/GeneralUser-GS.sf2")
+# What Part(font=...) and Section(font=...) can name. The first one is the default.
+FONTS = {"gugs": asset(PROJECT, HOME, "soundfonts/GeneralUser-GS.sf2"), "sgm": asset(PROJECT, HOME, "soundfonts/SGM-V2.01.sf2")}
+SF2 = FONTS["gugs"]
 VOICEVOX = asset(PROJECT, HOME, "voicevox")

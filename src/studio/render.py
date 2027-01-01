@@ -13,7 +13,7 @@ import mido
 import numpy as np
 import soundfile as sf
 
-from .paths import BUILD, SF2
+from .paths import BUILD, FONTS
 from .score import Part, Section
 
 CACHE = BUILD / "stems"
@@ -72,18 +72,18 @@ def stem_midi(part: Part) -> bytes:
 
 
 @cache
-def _engine_key():
-    if not SF2.exists():
-        raise FileNotFoundError(f"GeneralUser GS is missing: {SF2}. See README.md.")
+def _engine_key(font):
+    if not FONTS[font].exists():
+        raise FileNotFoundError(f"The SoundFont {font!r} is missing: {FONTS[font]}. See README.md.")
     digest = hashlib.sha256(str(SR).encode())
-    for path in (RENDERER, SF2):
+    for path in (RENDERER, FONTS[font]):
         digest.update(path.read_bytes())
     return digest.digest()
 
 
 def stem_file(part: Part, data=None):
     """Where the stem of a part is kept, whether it is there or not"""
-    key = hashlib.sha256(_engine_key() + (data or stem_midi(part))).hexdigest()[:16]
+    key = hashlib.sha256(_engine_key(part.font) + (data or stem_midi(part))).hexdigest()[:16]
     return CACHE / f"{part.section.name}.{part.name}.{key}.wav"
 
 
@@ -96,9 +96,9 @@ def _stem_path(part: Part):
         mid.write_bytes(data)
         with TemporaryDirectory(dir=CACHE) as tmp:
             output = Path(tmp) / "stem.wav"
-            result = subprocess.run(["node", RENDERER, SF2, mid, output, str(SR)],
+            result = subprocess.run(["node", RENDERER, FONTS[part.font], mid, output, str(SR)],
                                     stdout=subprocess.PIPE, text=True, check=True)
-            print(f"   {part.name}: {result.stdout.strip()}", flush=True)
+            print(f"   {part.name}: {part.font} {result.stdout.strip()}", flush=True)
             output.replace(wav)
     return wav
 

@@ -1,6 +1,6 @@
 ---
 name: agentic-music-compose
-description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, synthesizers written in Python, Surge XT patches, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
+description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS and SGM instruments, synthesizers written in Python, Surge XT patches, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
 ---
 
 # Composing with agentic-music-studio
@@ -90,6 +90,7 @@ scores no longer use. Show the user the list, and delete them (`--delete`) only 
 
 - [references/arrangement-and-mix.md](references/arrangement-and-mix.md): read before choosing patches, voicing chords, or
   setting levels and effects.
+- [references/soundfonts.md](references/soundfonts.md): read before choosing between GeneralUser GS and SGM for a part (newer versions).
 - [references/vocals.md](references/vocals.md): read before writing any part with lyrics.
 - [references/synthesis.md](references/synthesis.md): read before using a synthesized instrument or a patch of Surge XT, or writing an
   instrument (`Part(synth=...)`).

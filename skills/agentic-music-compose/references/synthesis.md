@@ -1,6 +1,6 @@
 # Synthesized instruments
 
-GeneralUser GS is a General MIDI set. Supersaws, 808s, deep kicks, filter sweeps, sampled voices and noises that belong to the
+The SoundFonts are General MIDI sets. Supersaws, 808s, deep kicks, filter sweeps, sampled voices and noises that belong to the
 story of a song are better synthesized. A part that has a `synth` is played by a Python function.
 
 | Source | Good for |
@@ -123,7 +123,7 @@ s.part("pad", (0, 89), synth=partial(pad, cutoff=900), level=-12, rev=0.3, eq=[(
 - EQ, compression, effects, width, level and reverb of the part follow after it, as for any other part. The level is matched by
   loudness, so the gain of the instrument does not matter.
 - The patch is only written into the MIDI file. Choose one that resembles the instrument. With a `stem` argument it is heard.
-- `LATENCY` applies only to parts that use their stem. Set `push` if a synthesized attack is slow.
+- The latency tables of `score.py` apply only to parts that use their stem. Set `push` if a synthesized attack is slow.
 - `synth` and `mix["singer"]` exclude each other.
 
 ## The building blocks

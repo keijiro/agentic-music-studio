@@ -1,6 +1,7 @@
 # Arrangement and mix
 
-Patches are `(bank, program)`, zero-based. Search them with `uv run python -m studio.sf2 <word>`.
+Patches are `(bank, program)`, zero-based. Search them with `uv run python -m studio.sf2 <word>`, those of SGM with
+`studio.sf2 sgm <word>` (newer versions). [soundfonts.md](soundfonts.md) tells when to use which.
 The renderer fails on a bank that does not exist instead of falling back to another sound.
 
 ## Harmony
@@ -31,7 +32,9 @@ move as little as possible, contain no semitones or minor ninths, and end where 
 
 ## Patches
 
-- **Slow attack**: strings, pads and choirs speak late. `LATENCY` in `score.py` plays the known patches early, and
+The numbers in this section were measured with GeneralUser GS. Do not apply them to SGM: audition it, and look at its stems.
+
+- **Slow attack**: strings, pads and choirs speak late. `LATENCY` in `score.py` (`LATENCY_SGM` for SGM) plays the known patches early, and
   `studio.audition` shows what is left after that. For a slow patch that is not in the table, set a negative `push` (ms) on
   the part, about 60 % of the measured attack. The attack varies with pitch and velocity: judge the range the part uses.
   Measured without compensation, 0:095 needs 160-340 ms.

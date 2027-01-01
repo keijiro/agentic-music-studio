@@ -1,7 +1,7 @@
 .venv/
 __pycache__/
 build/
-# 32 MB; see README for where to get it
+# 32 MB and 247 MB; see README for where to get it
 soundfonts/*.sf2
 # 240 MB; see README
 voicevox/

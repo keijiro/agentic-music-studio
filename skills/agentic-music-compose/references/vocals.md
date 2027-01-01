@@ -10,7 +10,7 @@
 
 ## Setting up the part
 
-- Lead: patch `(1, 81)`, `expr=True`, some `glide`, then `mix["lead"] = True` and `mix["vocal"] = True`.
+- Lead: patch `(1, 81)` (with `font="gugs"` in a section that uses SGM, which lacks it), `expr=True`, some `glide`, then `mix["lead"] = True` and `mix["vocal"] = True`.
   `vocal` parts, harmonies included, are left out of the off-vocal version (`OFFVOCAL = True` in `song.py`).
 - `mix["singer"] = "四国めたん"` (a name in `voicevox.SINGERS`) hands the part to VOICEVOX. A part with lyrics but no
   singer is sung by the formant voice in `voice.py`, which is only a guide.

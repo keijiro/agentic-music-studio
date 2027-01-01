@@ -16,13 +16,21 @@ from fractions import Fraction
 
 import numpy as np
 
+from .paths import FONTS
+
 STEP = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
 PITCH = r"[A-G](?:##|bb|#|b)?-?\d"
 TOKEN = re.compile(rf"^(r|_|{PITCH}(?:\+{PITCH})*)(?::([\d./]+))?([!'^~?<>=]*)$")
 # Milliseconds by which slow-speaking patches are played early, so that they are heard on the beat
-# (about 60 % of the attack time that studio.audition measures).
+# (about 60 % of the attack time that studio.audition measures). Every SoundFont needs its own table.
 LATENCY = {(0, 40): 70, (0, 41): 28, (0, 42): 80, (0, 43): 65, (0, 45): 32, (0, 48): 52, (0, 49): 110, (0, 50): 130, (0, 52): 85,
            (0, 57): 12, (0, 58): 42, (0, 60): 24, (0, 66): 14, (0, 72): 35, (0, 73): 20, (0, 89): 100, (11, 100): 22}
+LATENCY_SGM = {(0, 19): 41, (0, 20): 20, (0, 22): 22, (0, 23): 19, (0, 40): 26, (0, 41): 34, (0, 42): 17, (0, 43): 28, (0, 44): 100,
+               (0, 45): 16, (0, 48): 63, (0, 49): 104, (0, 50): 71, (0, 51): 18, (0, 52): 57, (0, 53): 15, (0, 54): 19, (0, 57): 18,
+               (0, 58): 49, (0, 60): 29, (0, 61): 26, (0, 62): 13, (0, 63): 13, (0, 64): 39, (0, 65): 16, (0, 66): 27, (0, 67): 24,
+               (0, 70): 21, (0, 71): 13, (0, 72): 14, (0, 73): 18, (0, 74): 38, (0, 75): 33, (0, 76): 25, (0, 77): 23, (0, 78): 22,
+               (0, 89): 175, (0, 110): 27}
+LATENCIES = {"gugs": LATENCY, "sgm": LATENCY_SGM}
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 
 
@@ -64,7 +72,10 @@ class Part:
     def __init__(self, section, name, patch, *, drum=False, level=-6.0, pan=0.0, rev=0.2, gate=0.94,
                  legato=False, expr=False, vib=0, human=(5, 4), push=0.0, strum=0.0, swing=True, accent=5,
                  bendrange=12, eq=(), comp=None, drive=0.0, chorus=0.0, delay=None, width=1.0, duck=0.0, fx=(), cc=None,
-                 glide=0.0, synth=None, pump=None, hole=0.0):
+                 glide=0.0, synth=None, pump=None, hole=0.0, font=None):
+        self.font = font or section.font        # the SoundFont of the patch: "gugs" (GeneralUser GS) or "sgm" (SGM V2.01)
+        if self.font not in FONTS:
+            raise ValueError(f"{section.name}/{name}: there is no SoundFont {self.font!r}, only {', '.join(FONTS)}")
         self.glide = glide      # ms of portamento between connected notes
         self.synth = synth      # an instrument that plays this part instead of the SoundFont, see synth.py
         self.section, self.name, self.patch, self.drum = section, name, patch, drum
@@ -190,7 +201,7 @@ class Part:
     def events(self):
         """-> [(seconds, order, kind, a, b)] with humanisation, swing, expression, vibrato and bends applied."""
         sec, rng = self.section, random.Random(f"{self.section.name}/{self.name}")
-        push = self.push - (LATENCY.get(tuple(self.patch), 0) if self.sampled and not self.drum else 0)
+        push = self.push - (LATENCIES[self.font].get(tuple(self.patch), 0) if self.sampled and not self.drum else 0)
         ev, played = [], []
         straight = lambda b: b
         notes = sorted(self.heard(), key=lambda n: (n.t, n.p))
@@ -288,10 +299,11 @@ class Section:
     """A stretch of music with one meter. tempo = number or [(beat, bpm), ...] (linear between points)."""
 
     def __init__(self, name, *, title="", meter=4.0, bars=8, tempo=120, swing=0.5, space="hall", loud=-16.0,
-                 chart=None, bus=(), gap=0.0, wet=1.0, swing_unit=1.0, marks=None, pulse=()):
+                 chart=None, bus=(), gap=0.0, wet=1.0, swing_unit=1.0, marks=None, pulse=(), font="gugs"):
         self.name, self.title, self.meter, self.bars = name, title or name, float(meter), bars
         self.swing, self.space, self.loud, self.gap, self.wet = swing, space, loud, gap, wet
         self.bus = list(bus)
+        self.font = font                    # the SoundFont of all parts that name none
         self.swing_unit = swing_unit        # 1.0 swings the eighths of a beat, 0.5 swings the sixteenths
         self.marks = marks or []            # [(bar, label), ...]: a long section is reported and drawn block by block
         self.pulse = pulse                  # beats on which the parts with a pump dip even where no kick plays

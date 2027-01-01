@@ -38,7 +38,7 @@ class PruneTests(unittest.TestCase):
         module = types.ModuleType("prune_demo")
         module.make = make
         for patch in (mock.patch.object(render, "CACHE", self.root / "stems"), mock.patch.object(synth, "CACHE", self.root / "synth"),
-                      mock.patch.object(render, "_engine_key", lambda: b"engine"), mock.patch.object(voicevox, "available", lambda: True),
+                      mock.patch.object(render, "_engine_key", lambda font: b"engine"), mock.patch.object(voicevox, "available", lambda: True),
                       mock.patch.dict(sys.modules, prune_demo=module)):
             patch.start()
             self.addCleanup(patch.stop)

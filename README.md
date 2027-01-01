@@ -2,7 +2,7 @@
 
 コーディングエージェントが Python で書いた譜面を、演奏、歌唱、ミックスして音源に書き出すパッケージです。
 楽器の発音には [SpessaSynth Core](https://github.com/spessasus/spessasynth_core) の GS モードと
-[GeneralUser GS](https://www.schristiancollins.com/generaluser) 2.0.3 を、歌声には [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core) を使います。
+[GeneralUser GS](https://www.schristiancollins.com/generaluser) 2.0.3 または [SGM V2.01](https://archive.org/details/SGM-V2.01) を、歌声には [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core) を使います。
 SoundFont にない音は、Python で書いたシンセサイザーや、[Surge XT](https://surge-synthesizer.github.io/) の音色で鳴らせます。
 
 曲はこのリポジトリには置かず、曲ごとのプロジェクトからこのパッケージを参照します。
@@ -57,6 +57,15 @@ def make():
 MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌手のうち、`COMMENT` と `VOCAL` に書かれていないものが自動で加わります。
 オフボーカル版に残る声のサンプルも対象です。ビルドの最後に、版ごとのコメントが表示されます。
 記譜の書式は `src/studio/score.py` の先頭にあります。音色は 0 始まりの `(バンク, プログラム)` で指定し、ドラムは `(128, キット)` と `drum=True` を使います。
+
+SoundFont は GeneralUser GS (`"gugs"`) が既定です。`font="sgm"` で SGM V2.01 に切り替えられます。`Section` に書くとそのセクションの既定になり、
+パートに書いた指定が優先されます。使い分けの基準は [skill の資料](skills/agentic-music-compose/references/soundfonts.md)にあります。
+
+```python
+s = Section("track", bars=2, tempo=120, font="sgm")
+s.part("piano", (0, 0))                     # SGM
+s.part("ukulele", (8, 24), font="gugs")     # GeneralUser GS にしかない音色
+```
 
 伴奏は `Section(chart=...)` の和音から作れます。`src/studio/patterns.py` に、和音の刻み、ベースライン、アルペジオ、ドラムなどの関数があります。
 
@@ -113,6 +122,7 @@ uv run python -m studio.ab songs/my_song               # 前の版と今の版�
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
 uv run python -m studio.prune                          # 使われなくなったキャッシュを一覧にする（--delete で削除）
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
+uv run python -m studio.sf2 sgm guitar                 # SGM の音色を名前で探す
 uv run python -m studio.surge pluck attack=..10        # Surge XT の音色を、名前と音の特徴で探す
 uv run python -m studio.surge "Basses/Squared" filter  # その音色のパラメーターを、名前で絞って表示する
 ```
@@ -129,9 +139,17 @@ uv run python -m studio.surge "Basses/Squared" filter  # その音色のパラ�
 Apple Silicon の macOS 用です。Node.js、uv、FFmpeg (libmp3lame 付き) が必要です。利用するだけなら npm は不要です。
 
 音源は `~/.local/share/agentic-music-studio/` に一度だけ置けば、すべての曲から使えます。置き場所は環境変数 `STUDIO_HOME` で変更できます。
-プロジェクトの中に `soundfonts/GeneralUser-GS.sf2` や `voicevox/` があれば、そちらを優先します。
+プロジェクトの中に `soundfonts/` の SF2 ファイルや `voicevox/` があれば、そちらを優先します。
 
 1. GeneralUser GS 2.0.3 を `soundfonts/GeneralUser-GS.sf2` として置きます。[ライセンス](soundfonts/GeneralUser-GS-LICENSE.txt)も参照してください。
+   SGM を使う場合は、[SGM V2.01](https://archive.org/details/SGM-V2.01) (David Shan、247 MB) も `soundfonts/SGM-V2.01.sf2` として置きます。
+   [GitHub で配布されている版](https://github.com/open-soundfonts/SGM_V2_01_soundfonts)は同じ音色を 3 つの SF2 に分けたもので、そのままでは使えません。
+
+```sh
+curl -fL --create-dirs -o ~/.local/share/agentic-music-studio/soundfonts/SGM-V2.01.sf2 https://archive.org/download/SGM-V2.01/SGM-V2.01.sf2
+shasum -a 256 ~/.local/share/agentic-music-studio/soundfonts/SGM-V2.01.sf2    # 86f2dc4b6983257ce7f983e62afedd22ea35e6e53e3f391360d9f125ce1ea088
+```
+
 2. 歌声を使う場合は、[VOICEVOX CORE 0.17.2](https://github.com/VOICEVOX/voicevox_core/releases/tag/0.17.2) の `download-osx-arm64` を使い、利用規約を確認して以下を実行します。
 
 ```sh
@@ -163,7 +181,7 @@ ln -s "$PWD/skills/agentic-music-compose" ~/.agents/skills/
 
 ```sh
 uv sync
-uv run python -m unittest discover -s tests -v     # GeneralUser GS が必要。Surge XT がなければ、その音のテストは省かれる
+uv run python -m unittest discover -s tests -v     # GeneralUser GS が必要。SGM や Surge XT がなければ、その音のテストは省かれる
 ```
 
 `src/studio/spessa.mjs` は `renderer/spessa.mjs` と依存パッケージを 1 ファイルにまとめた生成物です。
@@ -184,4 +202,4 @@ Surge XT への変更は `surge/surgepy.patch` にあります。パッチを変
 - `src/studio/spessa.mjs` に同梱した SpessaSynth Core、stb-vorbis (Apache-2.0)、fflate (MIT)。[ライセンス全文](src/studio/spessa.LICENSES.txt)
 - `surge/surgepy.patch`。Surge XT のソースコードの一部を含み、GPL-3.0-or-later です。
 - 別途ビルドする Surge XT (GPL-3.0-or-later)。別のプロセスとして動かし、このリポジトリには含みません。[公式の FAQ](https://surge-synthesizer.github.io/faq) によると、作った曲の利用に制限はありません。
-- 別途入手する GeneralUser GS と VOICEVOX。VOICEVOX の歌声を公開するときは、クレジットの表記が必要です。
+- 別途入手する GeneralUser GS、SGM V2.01、VOICEVOX。VOICEVOX の歌声を公開するときは、クレジットの表記が必要です。

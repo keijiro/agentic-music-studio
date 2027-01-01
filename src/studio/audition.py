@@ -32,8 +32,8 @@ def f0(x, expect):
     return 12 * np.log2(SR / lag / e)
 
 
-def audition(patch, p, vel):
-    s = Section("audition", bars=2, tempo=120)
+def audition(font, patch, p, vel):
+    s = Section("audition", bars=2, tempo=120, font=font)
     part = s.part(f"{patch[0]}_{patch[1]}_{p}_{vel}", patch, human=(0, 0), accent=0, gate=1.0)
     part.add(0, 6, p, vel)
     x = render_part(part).mean(axis=1)
@@ -54,12 +54,12 @@ def main():
             if q.notes and q.sampled and not (q.drum or q.mix.get("ignore") or q.mix.get("singer")):
                 p = int(np.median([n.p for n in q.notes]))
                 v = int(np.median([n.v for n in q.notes]))
-                jobs[f"{m}.{q.name}"] = (q.patch, p, 50 + int(v * .55) if q.expr else v, q.push)
+                jobs[f"{m}.{q.name}"] = (q.font, q.patch, p, 50 + int(v * .55) if q.expr else v, q.push)
     with ThreadPoolExecutor(12) as ex:
-        res = list(ex.map(lambda j: audition(*j[:3]), jobs.values()))
-    for (k, (patch, p, v, push)), (att, off) in sorted(zip(jobs.items(), res), key=lambda r: -r[1][0]):
+        res = list(ex.map(lambda j: audition(*j[:4]), jobs.values()))
+    for (k, (font, patch, p, v, push)), (att, off) in sorted(zip(jobs.items(), res), key=lambda r: -r[1][0]):
         flag = "  <-- pitch" if abs(off) > 0.35 else ""
-        print(f"{k:<28} {patch[0]:>3}:{patch[1]:03d} {name(p):<4} v{v:<4} attack {att:4.0f} ms  pitch {off:+6.2f} st{flag}")
+        print(f"{k:<28} {font:<4} {patch[0]:>3}:{patch[1]:03d} {name(p):<4} v{v:<4} attack {att:4.0f} ms  pitch {off:+6.2f} st{flag}")
 
 
 if __name__ == "__main__":
