@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -133,30 +134,35 @@ def _phrase(score, gain, style, adj, tune=None, tags=()):
     return signal.resample_poly(_clean(x.mean(axis=1)), SR // k, sr // k)
 
 
-def sing(notes, n, singer, tune=None):
+def sing(notes, n, singer, tune=None, mouth=0):
     """notes: [(start, end, midi pitch, mora, dynamic)] in seconds of the stem -> stereo stem of n samples.
     A sixth item may hold the suffixes of the note. < and > bend its pitch after tune; accents belong into the dynamic.
     Optional tune is a (version, edit) pair. edit(query, score) edits phonemes, pitch and volume before score dynamics.
     tune can also select a pair by phrase start time (seconds in the stem).
     For layered vocals, singer(start, render) can combine render(name) takes of the same phrase.
+    mouth: whole semitones by which the singer's mouth is smaller, and the voice younger and thinner; below 0 it is larger. The
+    phrase is sung that much lower and more slowly, and played back faster, at the written pitch and time.
     """
-    out = np.zeros(n)
+    if mouth != int(mouth):
+        raise ValueError(f"mouth has to be a whole number of semitones, not {mouth}")
+    out, rate = np.zeros(n), Fraction(2 ** (mouth / 12)).limit_denominator(100)
     for ph in phrases(notes):
         # frames are counted from the start of the stem, so that rounding never accumulates
         f0 = round((ph[0][0] - PAD) * FPS)
         score, gain, tags, pos = [], [], [], 0
+        at = lambda t: round((t * FPS - f0) * float(rate)) if mouth else round(t * FPS) - f0
         for a, b, p, mora, v, *tag in ph:
-            i = max(pos, round(a * FPS) - f0)
-            j = max(i + 2, round(b * FPS) - f0)
+            i = max(pos, at(a))
+            j = max(i + 2, at(b))
             if i > pos:
                 score.append((i - pos, "", None))
                 gain.append(gain[-1] if gain else v / 100)
                 tags.append("")
-            score.append((j - i, mora, p))
+            score.append((j - i, mora, p - int(mouth)))
             gain.append(v / 100)
             tags.append(tag[0] if tag else "")
             pos = j
-        score.append((round(PAD * FPS), "", None))
+        score.append((round(PAD * FPS * float(rate)), "", None))
         gain.append(gain[-1])
         tags.append("")
         start = ph[0][0]
@@ -165,7 +171,8 @@ def sing(notes, n, singer, tune=None):
         def render(name):
             style, adj = SINGERS[name]
             used.add(re.split("[（(]", name)[0])
-            return _phrase(score, gain, style, max(adj, max(x[2] for x in ph) - CEILING), edit, tags)
+            y = _phrase(score, gain, style, max(adj, max(x[2] for x in ph) - int(mouth) - CEILING), edit, tags)
+            return signal.resample_poly(y, rate.denominator, rate.numerator) if mouth else y
 
         y = singer(start, render) if callable(singer) else render(singer)
         s = round(f0 * SR / FPS)

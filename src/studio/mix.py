@@ -282,7 +282,7 @@ def mix_section(sec, stems):
             x = synth.play(p, stems[p.name])
         elif sung and m.get("singer") and voicevox.available():
             x = voicevox.sing([(a + PRE, b + PRE, q, k.lyric, max(1, k.v + stress(k.tag)), k.tag)
-                               for a, b, q, _, k in p.played if k.lyric], length(p), m["singer"], m.get("tune"))
+                               for a, b, q, _, k in p.played if k.lyric], length(p), m["singer"], m.get("tune"), m.get("mouth", 0))
         else:
             x = read_stem(stems[p.name])
             if sung:

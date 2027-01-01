@@ -45,7 +45,10 @@
 - Start with `mix["tune"] = studio.tuning.delivery()`, if the installed version has it. It gives short vowels and opening
   consonants the time that they need and keeps the voice in tune. Its arguments are the manner of the singer, so choose them for
   the song: `keep`, `vib`, `rate`, `scoop`, `leap`, `snap`, `slide`, `even`, `hold`, `level` are explained in the docstring.
-- Adding or changing a tune makes new takes of all phrases of the part. Settle it before the user picks a take to keep.
+- `mix["mouth"] = 2` makes the singer younger: a mouth that is two semitones smaller, at the same pitch and time. It soon gets
+  thin, so try 1 or 2, and compare with 0 before you keep it. Below 0 the voice is more grown-up. Vibrato and scoops become
+  faster or slower along with it. The name in the credit stays the same.
+- Adding or changing a tune or a mouth makes new takes of all phrases of the part. Settle it before the user picks a take to keep.
 - A function of the start of a phrase (seconds in the stem, `render.PRE` included) that returns such a pair sings each phrase in a
   manner of its own.
 - For more than that, `mix["tune"] = (version, edit)` edits phoneme lengths, pitch and volume of the query before synthesis. The

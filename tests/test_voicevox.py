@@ -24,9 +24,10 @@ class Engine:
     """Answers every score with a flat A4 and a wave made of the tone that the real model leaves at half its sampling rate."""
 
     def __init__(self, wait=None):
-        self.queries, self.wait = [], wait
+        self.queries, self.scores, self.wait = [], [], wait
 
     def create_sing_frame_audio_query(self, score, style):
+        self.scores.append(score.notes)
         n = sum(note.frame_length for note in score.notes)
         return SimpleNamespace(f0=[440.0] * n, volume=[1.0] * n, phonemes=[])
 
@@ -72,6 +73,26 @@ class VoiceTests(unittest.TestCase):
         np.testing.assert_allclose(scoop[len(scoop) // 2:-2], 0, atol=1e-6)
         np.testing.assert_allclose(fall[2:len(fall) // 2], 0, atol=1e-6)
         self.assertAlmostEqual(fall.min(), -3.9, delta=0.1)
+
+    def test_mouth(self):
+        """Sung lower and more slowly, heard at the same time: the A4 of the stand-in comes back higher."""
+        notes = [(0.5, 1.5, 69, "ら", 80, ""), (1.5, 2.5, 72, "ら", 80, "")]
+        for mouth, faster in ((0, 1), (12, 2), (2, 2 ** (2 / 12)), (-3, 2 ** (-3 / 12))):
+            x = voicevox.sing(notes, 4 * mix.SR, "雨晴はう", None, mouth)[:, 0]
+            sung = [n for n in self.engine.scores[-1] if n.lyric]
+            self.assertEqual([n.key for n in sung], [69 - mouth, 72 - mouth])
+            self.assertAlmostEqual(sum(n.frame_length for n in sung), 2 * voicevox.FPS * faster, delta=1.5)
+            heard = np.flatnonzero(np.abs(x) > 0.01) / mix.SR
+            self.assertAlmostEqual(heard[0], 0.5 - voicevox.PAD, delta=0.02)
+            self.assertAlmostEqual(heard[-1], 2.5 + voicevox.PAD, delta=0.03)
+            spectrum = np.abs(np.fft.rfft(x[mix.SR:2 * mix.SR] * np.hanning(mix.SR), 2 ** 19))
+            cents = 1200 * np.log2(np.argmax(spectrum) * mix.SR / 2 ** 19 / 440 / faster)
+            self.assertLess(abs(cents), 3)
+        self.assertEqual(len(list(self.cache.iterdir())), 4)
+        voicevox.sing(notes, 4 * mix.SR, "雨晴はう")             # no mouth is the same take as 0
+        self.assertEqual(len(list(self.cache.iterdir())), 4)
+        with self.assertRaisesRegex(ValueError, "whole"):
+            voicevox.sing(notes, 4 * mix.SR, "雨晴はう", None, 1.5)
 
     def test_ornaments_survive_a_tune(self):
         def flatten(query, score):
