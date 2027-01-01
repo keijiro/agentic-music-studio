@@ -8,6 +8,7 @@ Notation for Part.mel():
 """
 from __future__ import annotations
 
+import inspect
 import random
 import re
 from dataclasses import dataclass
@@ -63,8 +64,9 @@ class Part:
     def __init__(self, section, name, patch, *, drum=False, level=-6.0, pan=0.0, rev=0.2, gate=0.94,
                  legato=False, expr=False, vib=0, human=(5, 4), push=0.0, strum=0.0, swing=True, accent=5,
                  bendrange=12, eq=(), comp=None, drive=0.0, chorus=0.0, delay=None, width=1.0, duck=0.0, fx=(), cc=None,
-                 glide=0.0):
+                 glide=0.0, synth=None):
         self.glide = glide      # ms of portamento between connected notes
+        self.synth = synth      # an instrument that plays this part instead of the SoundFont, see synth.py
         self.section, self.name, self.patch, self.drum = section, name, patch, drum
         self.gate, self.legato, self.expr, self.vib = gate, legato, expr, vib
         self.human, self.push, self.strum, self.swing, self.accent = human, push, strum, swing, accent
@@ -77,6 +79,11 @@ class Part:
         self.dyns: list[tuple[float, float, list[float]]] = []
         self.pedals: list[float] = []
         self.voices: list[str] = []     # the VOICEVOX singers in this part, filled in by the mixer
+
+    @property
+    def sampled(self):
+        """Whether the SoundFont is heard in this part: always, unless it has a synth that takes no stem"""
+        return not self.synth or "stem" in inspect.signature(self.synth).parameters
 
     # ---- writing -------------------------------------------------------------------------------------------
     def at(self, bar, beat=0.0):
@@ -164,7 +171,7 @@ class Part:
     def events(self):
         """-> [(seconds, order, kind, a, b)] with humanisation, swing, expression, vibrato and bends applied."""
         sec, rng = self.section, random.Random(f"{self.section.name}/{self.name}")
-        push = self.push - (0 if self.drum else LATENCY.get(tuple(self.patch), 0))
+        push = self.push - (LATENCY.get(tuple(self.patch), 0) if self.sampled and not self.drum else 0)
         ev, played = [], []
         straight = lambda b: b
         notes = sorted(self.notes, key=lambda n: (n.t, n.p))
@@ -295,10 +302,13 @@ class Section:
         return p
 
     def time(self, beat):
-        return float(np.interp(beat, self._b, self._s))
+        """Seconds from the first beat, for one beat or for an array of them"""
+        t = np.interp(beat, self._b, self._s)
+        return t if np.ndim(beat) else float(t)
 
     def beat(self, seconds):
-        return float(np.interp(seconds, self._s, self._b))
+        b = np.interp(seconds, self._s, self._b)
+        return b if np.ndim(seconds) else float(b)
 
     def bpm(self, beat):
         return float(np.interp(beat, self._b, self._bpm))

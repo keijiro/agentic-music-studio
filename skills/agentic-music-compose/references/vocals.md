@@ -16,9 +16,9 @@
   singer is sung by the formant voice in `voice.py`, which is only a guide.
 - **The credit is required.** Set `VOCAL = "VOICEVOX:<singer>"` in `song.py`, and tell the user that it must accompany the
   song wherever it is published. The build adds every singer that you left out to the comment tag and prints the tags of both
-  versions: an off-vocal version with voice samples in it needs a credit too. An effect that takes sung
-  audio from a cache of its own hides the singer. Then the names noted by an earlier build, in `build/<song>/*.voices.json`,
-  are used: after deleting those files, clear that cache as well.
+  versions: an off-vocal version with voice samples in it needs a credit too. An effect in `fx` that
+  takes sung audio from a cache of its own hides the singer. Then the names noted by an earlier build, in
+  `build/<song>/*.voices.json`, are used: after deleting those files, clear that cache as well. A `synth` has no such problem.
 
 ## Ornaments
 

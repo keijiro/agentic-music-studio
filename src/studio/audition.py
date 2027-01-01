@@ -51,7 +51,7 @@ def main():
     jobs = {}
     for m in song.SECTIONS:
         for q in importlib.import_module(f"{pkg}.{m}").make().parts:
-            if q.notes and not (q.drum or q.mix.get("ignore") or q.mix.get("singer")):
+            if q.notes and q.sampled and not (q.drum or q.mix.get("ignore") or q.mix.get("singer")):
                 p = int(np.median([n.p for n in q.notes]))
                 v = int(np.median([n.v for n in q.notes]))
                 jobs[f"{m}.{q.name}"] = (q.patch, p, 50 + int(v * .55) if q.expr else v, q.push)

@@ -8,8 +8,8 @@ import pyloudnorm as pyln
 from scipy import signal
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
-from . import voicevox
-from .render import PRE, SR, read_stem
+from . import synth, voicevox
+from .render import PRE, SR, length, read_stem
 from .score import stress
 from .voice import sing
 
@@ -258,6 +258,12 @@ def add(dst, src, at=0):
 
 
 # ---- section and song --------------------------------------------------------------------------------------
+def needs_stem(part):
+    """False if a synth or VOICEVOX makes the whole sound of a part: there is no use in rendering its patch then"""
+    sung = part.mix.get("singer") and any(n.lyric for n in part.notes)
+    return part.sampled and not (sung and voicevox.available())
+
+
 def mix_section(sec, stems):
     """-> (stereo buffer starting PRE seconds before the downbeat, {part: processed stem}, the same without vocals)
     Leaves the VOICEVOX singers that were heard in each part, its effects included, in part.voices."""
@@ -267,16 +273,22 @@ def mix_section(sec, stems):
     for p in sec.parts:
         if p.name not in stems:
             continue
-        m, x = p.mix, read_stem(stems[p.name])
+        m = p.mix
         voicevox.used.clear()
         sung = [(a + PRE, b + PRE, q, k.lyric) for a, b, q, _, k in getattr(p, "played", []) if k.lyric]
-        if sung and m.get("singer") and voicevox.available():
-            x = voicevox.sing([(a + PRE, b + PRE, q, k.lyric, max(1, k.v + stress(k.tag)), k.tag)
-                               for a, b, q, _, k in p.played if k.lyric], len(x), m["singer"], m.get("tune"))
-        elif sung:
+        if p.synth:
             if m.get("singer"):
-                print(f"!! {p.name}: VOICEVOX is not installed (see README), using the formant guide vocal")
-            x = sing(x, sung)
+                raise ValueError(f"{sec.name}/{p.name} has both a synth and a singer")
+            x = synth.play(p, stems[p.name])
+        elif sung and m.get("singer") and voicevox.available():
+            x = voicevox.sing([(a + PRE, b + PRE, q, k.lyric, max(1, k.v + stress(k.tag)), k.tag)
+                               for a, b, q, _, k in p.played if k.lyric], length(p), m["singer"], m.get("tune"))
+        else:
+            x = read_stem(stems[p.name])
+            if sung:
+                if m.get("singer"):
+                    print(f"!! {p.name}: VOICEVOX is not installed (see README), using the formant guide vocal")
+                x = sing(x, sung)
         x = eq(x, m["eq"])
         if m["comp"]:
             x = x / (np.abs(x).max() + 1e-9) * 0.7

@@ -3,6 +3,7 @@
 コーディングエージェントが Python で書いた譜面を、演奏、歌唱、ミックスして音源に書き出すパッケージです。
 楽器の発音には [SpessaSynth Core](https://github.com/spessasus/spessasynth_core) の GS モードと
 [GeneralUser GS](https://www.schristiancollins.com/generaluser) 2.0.3 を、歌声には [VOICEVOX CORE](https://github.com/VOICEVOX/voicevox_core) を使います。
+SoundFont にない音は、Python で書いたシンセサイザーで鳴らせます。
 
 曲はこのリポジトリには置かず、曲ごとのプロジェクトからこのパッケージを参照します。
 
@@ -57,6 +58,9 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 オフボーカル版に残る声のサンプルも対象です。ビルドの最後に、版ごとのコメントが表示されます。
 記譜の書式は `src/studio/score.py` の先頭にあります。音色は 0 始まりの `(バンク, プログラム)` で指定し、ドラムは `(128, キット)` と `drum=True` を使います。
 
+パートに `synth=` で関数を渡すと、SoundFont の代わりにその関数が演奏します。オシレーターやフィルターなどの部品は `src/studio/synth.py` にあり、
+書き方は先頭の説明と [skill の資料](skills/agentic-music-compose/references/synthesis.md)にまとめています。
+
 ## コマンド
 
 曲のプロジェクトの中で実行します。`pyproject.toml` と `songs/` のあるフォルダを、現在のフォルダから上に向かって探します。
@@ -68,7 +72,7 @@ uv run python -m studio.audition songs/my_song         # 使用する音色の�
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
 ```
 
-`build/` にはパート別のステム、VOICEVOX のフレーズ、波形やピアノロールの画像を保存します。
+`build/` にはパート別のステム、シンセサイザーの演奏、VOICEVOX のフレーズ、波形やピアノロールの画像を保存します。
 歌声の推論結果は毎回わずかに変わるため、同じテイクを残したい場合は `build/voice/` を保管してください。
 
 ## セットアップ

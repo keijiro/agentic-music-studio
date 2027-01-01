@@ -105,15 +105,25 @@ def read_stem(path):
     return x
 
 
+def length(part: Part):
+    """The number of samples in the stem of a part, without rendering it"""
+    last = max(0, int((part.events()[-1][0] + PRE) * PPQ * 2))
+    return int((last + int(TAIL * PPQ * 2)) * SR / (PPQ * 2) + 0.5)
+
+
 def render_part(part: Part):
     return read_stem(_stem_path(part))
 
 
-def render(section: Section):
+def render(section: Section, needed=lambda part: True):
+    """-> {part: file of its stem, or None for a part that is not needed}"""
     # Read one stem at a time in the mixer, avoiding a second full set of buffers.
     parts = [p for p in section.parts if p.notes]
+    for p in parts:
+        if not needed(p):
+            p.events()      # its performed notes are still read by instruments, singers and side chains
     with ThreadPoolExecutor(4) as ex:
-        return dict(zip([p.name for p in parts], ex.map(_stem_path, parts)))
+        return dict(zip([p.name for p in parts], ex.map(lambda p: _stem_path(p) if needed(p) else None, parts)))
 
 
 def full_midi(sections, offsets, path):

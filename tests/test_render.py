@@ -27,6 +27,7 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(sf.info(wav).subtype, "FLOAT")
             samples = render.read_stem(wav)
         self.assertEqual(len(samples), round(seconds * render.SR))
+        self.assertEqual(len(samples), render.length(part))
         start = round(render.PRE * render.SR)
         self.assertFalse(samples[:start].any())
         self.assertGreater(np.abs(samples[start:start + render.SR]).max(), 1e-4)

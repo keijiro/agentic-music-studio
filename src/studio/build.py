@@ -35,7 +35,7 @@ def _one(mod, out, check):
         return sec.name, None, "\n".join([f"== {sec.title} ({sec.seconds:.1f} s)", *log])
     if any(p.mix.get("singer") for p in sec.parts) and not voicevox.available():
         raise RuntimeError("This score requires VOICEVOX Core and s0.vvm. See README.md.")
-    m, solo, band = mix.mix_section(sec, render.render(sec))
+    m, solo, band = mix.mix_section(sec, render.render(sec, mix.needs_stem))
     sf.write(out / f"{sec.name}.wav", m, render.SR, subtype="FLOAT")
     sf.write(out / f"{sec.name}.band.wav", band, render.SR, subtype="FLOAT")
     _note_voices(sec, out / f"{sec.name}.voices.json")

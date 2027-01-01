@@ -1,6 +1,6 @@
 ---
 name: agentic-music-compose
-description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
+description: Compose, arrange, sing, mix and render music as Python scores with the agentic-music-studio package (GeneralUser GS instruments, synthesizers written in Python, VOICEVOX vocals). Use when starting a new song project, writing or editing songs/<name>/ modules, reading studio.build reports, or fixing the arrangement, vocals or mix of such a song.
 ---
 
 # Composing with agentic-music-studio
@@ -20,6 +20,7 @@ uv run python -c "import studio; print(studio.__path__[0])"
 - `score.py`: notation (module docstring), `Section`, `Part` and its `mel`, `grid`, `roll`, `curve`, `pedal`
 - `harmony.py`: the chord qualities that exist (`Q`), `voicing`, `walk`, `transpose`
 - `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`
+- `synth.py`: instruments written in Python, if the installed version has it
 - `build.py`: options, and the names it reads from `song.py`
 
 Do not edit the installed copy. If the engine itself needs a change, make it in the engine repository, commit, and move the
@@ -70,3 +71,4 @@ When the user asks for a change, keep a copy of the old `dist/` files first, so 
 - [references/arrangement-and-mix.md](references/arrangement-and-mix.md): read before choosing patches, voicing chords, or
   setting levels and effects.
 - [references/vocals.md](references/vocals.md): read before writing any part with lyrics.
+- [references/synthesis.md](references/synthesis.md): read before writing an instrument of your own (`Part(synth=...)`).
