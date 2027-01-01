@@ -19,6 +19,7 @@ uv run python -c "import studio; print(studio.__path__[0])"
 
 - `score.py`: notation (module docstring), `Section`, `Part` and its `mel`, `grid`, `roll`, `curve`, `pedal`
 - `harmony.py`: the chord qualities that exist (`Q`), `voicing`, `walk`, `transpose`
+- `patterns.py`: accompaniment from the chart: chord rhythms, bass lines, arpeggios, held chords, drums (newer versions)
 - `mix.py`: EQ bands, effects, reverb `SPACES`; `voicevox.py`: `SINGERS`; `tuning.py`: the manner of a singer (newer versions)
 - `instruments.py`: synthesized instruments (supersaws, 808, drums, risers, a voice sampler); `synth.py`: the blocks to write your own. Older
   versions lack them
@@ -46,7 +47,8 @@ Rules that belong to one song go into that project's own CLAUDE.md or AGENTS.md.
 
 1. **Plan before writing notes**: form with bar numbers, key and tempo, chord chart, motif, and which parts play where.
    Keep tune, words and changes in `material.py` and the arrangement in `track.py`. Writing everything in C and transposing
-   block by block (`harmony.transpose`, `tr=`) makes key changes cheap.
+   block by block (`harmony.transpose`, `harmony.shift` for a whole chart, `tr=`) makes
+   key changes cheap.
 2. **Check**: `uv run python -m studio.build songs/<name> --check` takes seconds and renders no audio. Fix bar-line and lyric
    count errors, then read the clash report.
 3. **Audition** new patches: `uv run python -m studio.audition songs/<name>`.

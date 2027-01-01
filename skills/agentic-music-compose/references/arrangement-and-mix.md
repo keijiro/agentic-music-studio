@@ -12,6 +12,23 @@ The renderer fails on a bank that does not exist instead of falling back to anot
 - A sung ninth held over a dominant's third rubs as well.
 - Give noises (wind, taiko, reversed cymbal) `mix["ignore"] = True`, or they flood the clash report.
 
+## Accompaniment
+
+`studio.patterns` (newer versions) writes parts from `Section(chart=...)`, so a new chart or key changes the whole band. Chords
+move as little as possible, contain no semitones or minor ninths, and end where the chord changes.
+
+- `chords(part, bar, ["X--x--x-........", ...])` and `bassline(part, bar, ["R--r..8-R--5..a-", ...])` take a rhythm of sixteenths
+  for each bar. `P` and `p` in `chords`, and `n` in `bassline`, bring the next chord in ahead of the bar line.
+- `hold` ties common tones, `arp` runs through the voicing, `wall` puts chords under a tune in its rhythm, `tumble` falls down the
+  chord tones, `drums` takes one pattern for each bar.
+- Give each part its own range with `centre`, `lo` and `hi`. Two parts that share one double each other instead of filling the
+  sound. About 62 to 66 suits keys and pads, 74 to 80 bells and plucks.
+- The voicings leave the root of sevenths, ninths and sus chords to the bass where they can. Without a bass part they sound like
+  other chords.
+- The approach notes of a bass line (`a`, `A`) appear in the clash report as notes outside of the chord. They are meant.
+- The patterns know the chart, not the tune. Keep them out of the way of the voice: rests where it has short notes, and the ninths
+  of the section above still apply.
+
 ## Patches
 
 - **Slow attack**: strings, pads and choirs speak late. `LATENCY` in `score.py` plays the known patches early, and

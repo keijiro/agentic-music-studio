@@ -1,4 +1,4 @@
-"""Chord symbols, rootless voicings with voice leading, and a walking-bass generator."""
+"""Chord symbols, voicings with voice leading, and a walking-bass generator."""
 from __future__ import annotations
 
 import random
@@ -35,6 +35,15 @@ Q = {
     "5": ([0, 7], [0, 2, 3, 4, 5, 7, 8, 9, 10], [[0, 7, 12], [7, 12, 19]]),
 }
 
+# quality -> the tones that an accompaniment plays in `inversion` and `under`. The bass has the root of the richer chords.
+COLOUR = {
+    "": (0, 4, 7), "add9": (2, 4, 7), "6": (0, 4, 7, 9), "maj7": (4, 7, 11), "maj9": (2, 4, 7, 11), "maj7#11": (2, 4, 6, 11),
+    "m": (0, 3, 7), "m6": (0, 3, 7, 9), "min6": (0, 3, 7, 9), "m7": (0, 3, 7, 10), "m9": (2, 3, 7, 10), "m11": (3, 5, 7, 10),
+    "m7b5": (0, 3, 6, 10), "dim7": (0, 3, 6, 9), "7": (0, 4, 7, 10), "9": (2, 4, 7, 10), "13": (2, 4, 9, 10), "7#11": (2, 4, 6, 10),
+    "7b9": (1, 4, 7, 10), "7alt": (3, 4, 8, 10), "7sus": (2, 5, 7, 10), "13sus": (2, 5, 9, 10), "aug": (0, 4, 8), "sus4": (0, 5, 7),
+    "5": (0, 7),
+}
+
 
 def parse(sym):
     """'Gm7b5/Db' -> (root pc, quality, bass pc)"""
@@ -52,6 +61,12 @@ def transpose(sym, k):
     r, q, b = parse(sym)
     n = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
     return n[(r + k) % 12] + q + (f"/{n[(b + k) % 12]}" if b != r else "")
+
+
+def shift(chart, k):
+    """Transpose a whole chart, as it is written for a Section."""
+    bars = ([c.partition(":") for c in bar.split()] for bar in chart.strip(" |\n").split("|"))
+    return " | ".join(" ".join(transpose(sym, k) + colon + d for sym, colon, d in bar) for bar in bars)
 
 
 def tones(sym):
@@ -84,6 +99,44 @@ def voicing(sym, prev=None, centre=62, lo=50, hi=76):
     if best is None:
         raise ValueError(f"no voicing for {sym} within {lo}-{hi}")
     return best[1]
+
+
+def inversion(sym, prev=None, centre=64, lo=52, hi=78):
+    """The position of a chord that moves least from the one before it, out of every inversion, close or with the second voice from the
+    top an octave lower. There is no semitone and no minor ninth in it. Leans out of the range where nothing else is possible."""
+    root, q, _ = parse(sym)
+    base, best = sorted(COLOUR[q]), None
+    for o in range(1, 9):
+        for i in range(len(base)):
+            close = [12 * o + root + k for k in base[i:]] + [12 * o + 12 + root + k for k in base[:i]]
+            for v in [close] + ([sorted([*close[:-2], close[-1], close[-2] - 12])] if len(close) > 3 else []):
+                if v[0] < lo or v[-1] > hi or any((b - a) % 12 == 1 for n, a in enumerate(v) for b in v[n + 1:]):
+                    continue
+                cost = 0.35 * abs(sum(v) / len(v) - centre)
+                if prev:
+                    n = min(len(prev), len(v))
+                    cost += sum(abs(a - b) for a, b in zip(prev[-n:], v[-n:])) / n + 0.8 * abs(v[-1] - prev[-1])
+                if best is None or cost < best[0]:
+                    best = cost, v
+    if best:
+        return best[1]
+    if q == "m9":           # the ninth does not fit into every range; the root always does
+        return inversion(sym.replace("m9", "m7"), prev, centre, lo, hi)
+    if hi - lo > 40:
+        raise ValueError(f"no voicing for {sym} around {centre}")
+    return inversion(sym, prev, centre, lo - 1, hi + 1)
+
+
+def under(sym, top, size, lo=50):
+    """Up to `size` chord tones in close position below a note of the tune, none of them a semitone or a minor ninth below another"""
+    root, q, _ = parse(sym)
+    pcs = {(root + i) % 12 for i in COLOUR[q]}
+    out, p = [top], top - 3
+    while len(out) <= size and p >= lo:
+        if p % 12 in pcs and out[-1] - p >= 2 and all((k - p) % 12 != 1 for k in out):
+            out.append(p)
+        p -= 1
+    return out[1:]
 
 
 def walk(chart, lo=31, hi=52, seed=1, start=None):
