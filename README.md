@@ -94,6 +94,14 @@ s.part("bass", (0, 38), level=-9, rev=0,
 テンポに同期する LFO やディレイは曲のテンポに従い、同じ譜面からはいつも同じ音ができます。Surge XT で保存した `.fxp` も `Path` で渡せます。
 書いた音より 1〜2 オクターブ低く鳴る音色が多いので、`octave` で補ってください。引数の説明は `src/studio/surge.py` の先頭にあります。
 
+音色は名前と、実際に鳴らして測った音程、アタック、明るさ、余韻などで探せます。最初の検索では、全部の音色を 1 分ほどかけて測ります。
+
+```sh
+uv run python -m studio.surge bass pitch=-12 attack=..10 tail=..0.3 sort=bright
+```
+
+条件の一覧は、`uv run python -m studio.surge` で表示されます。
+
 ## コマンド
 
 曲のプロジェクトの中で実行します。`pyproject.toml` と `songs/` のあるフォルダを、現在のフォルダから上に向かって探します。
@@ -105,7 +113,8 @@ uv run python -m studio.ab songs/my_song               # 前の版と今の版�
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
 uv run python -m studio.prune                          # 使われなくなったキャッシュを一覧にする（--delete で削除）
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す
-uv run python -m studio.surge "Basses/Squared" filter  # Surge XT の音色のパラメーターを、名前で絞って表示する
+uv run python -m studio.surge pluck attack=..10        # Surge XT の音色を、名前と音の特徴で探す
+uv run python -m studio.surge "Basses/Squared" filter  # その音色のパラメーターを、名前で絞って表示する
 ```
 
 ビルドで音が変わると、置き換わる前のマスターが `build/<曲>/previous/` に残ります。`studio.ab` はそれと `dist/` を比べ、違いの大きい所を選んで

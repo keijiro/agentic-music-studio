@@ -12,7 +12,7 @@ from scipy import signal
 from scipy.ndimage import uniform_filter1d
 
 from studio import surge as module
-from studio import synth
+from studio import surge_table, synth
 from studio.render import PRE, SR
 from studio.score import Section
 from studio.surge import BLOCK, STEP, available, find, play, schedule, surge
@@ -105,6 +105,79 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(re.search(r"^VERSION=(\S+)", script, re.M)[1], module.VERSION)
 
 
+def tone(key=0, n=SR, shape=lambda h: 1 / h):
+    """A tone with overtones, key semitones above C4"""
+    f = 261.6256 * 2 ** (key / 12)
+    return sum(shape(h) * np.sin(2 * np.pi * f * h * np.arange(n) / SR) for h in range(1, int(16000 / f)))
+
+
+def take(*stretches):
+    """What measure() expects: stretches [(from second, samples), ...] of a mono sound in silence"""
+    y = np.zeros((round(surge_table.END * SR), 2))
+    for t, x in stretches:
+        y[round(t * SR):round(t * SR) + len(x)] += x[:, None] * 0.1
+    return y
+
+
+class TableTests(unittest.TestCase):
+    """Measuring sounds that are known, and searching. Needs no Surge"""
+
+    def test_pitch(self):
+        square = lambda h: h % 2 / h
+        noise = np.random.default_rng(1).normal(size=SR)
+        for x, expected in ((tone(), (0, None)), (tone(-24), (-24, None)), (tone(7), (7, None)), (tone() + 0.4 * noise, (0, None)),
+                            (tone() + 0.25 * tone(-12, shape=square), (0, -12)), (tone() + tone(-12, shape=square), (-12, None)),
+                            (tone() + 0.7 * tone(12), (0, None)), (tone(-12, shape=lambda h: 1 / h + (h in (12, 13))), (-12, None)),
+                            (tone(-24) + 0.9 * tone(38, shape=lambda h: h == 1), (-24, None)),
+                            (noise, (None, None)), (0 * noise, (None, None))):
+            self.assertEqual(surge_table._pitch(x[:SR // 3]), expected)
+
+    def test_envelope(self):
+        x, t = tone(n=round(1.5 * SR)), np.arange(round(1.5 * SR)) / SR
+        ring = tone(n=3 * SR) * 10 ** (-np.arange(3 * SR) / SR * 20 / 20)           # falls by 20 dB a second
+        row = surge_table.measure(take((0.1, x * np.minimum(t / 0.4, 1)), (5.6, (0.5 * x * np.minimum(t / 0.4, 1))[:SR // 3])))
+        self.assertAlmostEqual(row["attack"], 200, delta=10)
+        self.assertEqual((row["held"], row["tail"], row["width"], row["touch"], row["plays"]), (0, 0, 0, 6, ""))
+        row = surge_table.measure(take((0.1, ring), (5.6, x[:SR // 3])))
+        self.assertAlmostEqual(row["held"], -26, delta=1)
+        self.assertAlmostEqual(row["tail"], 0.5, delta=0.05)
+        self.assertLess(row["attack"], 5)
+        self.assertEqual(surge_table.measure(take()), {})
+
+    def test_what_moves_by_itself(self):
+        plays = lambda x: surge_table.measure(take((0.1, x)))["plays"]
+        t = np.arange(round(1.5 * SR)) / SR
+        keys = (0, 3, 7, 10, 5, 2)
+        self.assertEqual(plays(np.concatenate([tone(k, SR // 4) for k in keys])), "sequence")
+        self.assertEqual(plays(tone(n=len(t)) * (t % 0.25 < 0.12)), "pulse")
+        overtones = sum(np.sin(2 * np.pi * 261.6256 * h * t) / h * (1 + 8 * (np.floor(t * 8) % 5 + 2 == h)) for h in range(1, 20))
+        self.assertEqual(plays(overtones), "")                                      # one comes forward after the other
+
+    def test_facts_of_a_file(self):
+        file = lambda wave: (f'<meta name="x" category="y" comment="A &amp; B" author="N" /><scenemode type="0" value="0" />'
+                             f'<scene_active type="0" value="0" /><a_polymode type="0" value="1" />'
+                             f'<a_osc1_type type="0" value="11" /><a_osc1_param0 type="0" value="{wave}" />').encode()
+        self.assertEqual(surge_table._facts(file(4)), dict(author="N", comment="A & B", voices="mono", repeats=False))
+        self.assertTrue(surge_table._facts(file(0))["repeats"])
+
+    def test_search(self):
+        row = dict(pitch=0.0, sub=None, attack=5, held=0, tail=0.1, bright=500, width=0, touch=3, voices="poly", plays="",
+                   author="Ann", comment="", repeats=True)
+        rows = {"Basses/One": row | dict(pitch=-12.1, bright=900, voices="mono"), "Basses/Two": row | dict(pitch=-11.9, attack=80),
+                "Leads/Three": row | dict(comment="Like a bass", plays="pulse"),
+                "Basses/Mute": dict(author="", comment="", repeats=True)}
+        names = lambda *words: [name for name, _ in surge_table.search(rows, words)]
+        self.assertEqual(names("bass"), ["Basses/One", "Basses/Two", "Leads/Three"])
+        self.assertEqual(names("bass", "pitch=-12", "sort=bright"), ["Basses/Two", "Basses/One"])
+        self.assertEqual(names("ann", "sort=-attack"), ["Basses/Two", "Basses/One", "Leads/Three"])
+        self.assertEqual(names("attack=..10", "voices=mono"), ["Basses/One"])
+        self.assertEqual((names("attack=50.."), names("plays=no", "three")), (["Basses/Two"], []))
+        self.assertEqual(names("sub=-12"), [])
+        for word, message in (("speed=1", "no column"), ("sort=speed", "no column"), ("attack=fast", "a range")):
+            with self.assertRaisesRegex(ValueError, message):
+                names(word)
+
+
 @unittest.skipUnless(available(), "Surge XT is not installed")
 class SoundTests(unittest.TestCase):
     def test_pitch_and_time(self):
@@ -183,7 +256,7 @@ class SoundTests(unittest.TestCase):
             p = part(synth=surge(SAW))
             self.assertFalse(p.sampled)
             first = synth.play(p)
-            with mock.patch.object(module, "_run", side_effect=AssertionError("played again")):
+            with mock.patch.object(module, "run", side_effect=AssertionError("played again")):
                 np.testing.assert_array_equal(synth.play(p), first)
         self.assertEqual(first.shape, (length(p), 2))
 
@@ -193,6 +266,18 @@ class SoundTests(unittest.TestCase):
         before = look()
         sound(part())
         self.assertEqual(look(), before)
+
+    def test_a_table_is_measured_once(self):
+        names = ["Basses/Squared", "Plucks/Saw Pluck", "Templates/Audio In Mono Osc 1"]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(module, "FOLDER", Path(tmp)), \
+                mock.patch.object(module, "patches", return_value=dict.fromkeys(names)), contextlib.redirect_stderr(io.StringIO()):
+            rows = surge_table.table()
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [f"measured-{surge_table.TAKE}.json"])
+            with mock.patch.object(surge_table, "ProcessPoolExecutor", side_effect=AssertionError):
+                self.assertEqual(surge_table.table(), rows)
+        self.assertEqual([name for name, _ in surge_table.search(rows, [])], names[:2])
+        self.assertEqual((rows[names[0]]["pitch"], rows[names[0]]["voices"], rows[names[0]]["author"]), (-12, "mono", "Claes"))
+        self.assertGreater(rows[names[0]]["held"], -6)
 
 
 if __name__ == "__main__":

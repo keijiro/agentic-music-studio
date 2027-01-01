@@ -77,26 +77,29 @@ def find(name):
 
 
 # ---- the worker --------------------------------------------------------------------------------------------
-def _run(patch, job):
-    """Give a job to a new process -> the content of the file that it wrote"""
+def run(jobs, quiet=False):
+    """Give jobs [(patch, job), ...] to a new process, one after the other -> the contents of the files that it wrote.
+    What is played first can change what comes later a little: every part of a song gets a process of its own."""
     _require()
     with TemporaryDirectory(prefix="studio-surge-") as tmp:
-        out, file = Path(tmp) / "out", Path(tmp) / "patch.fxp"
-        if isinstance(patch, bytes):
-            file.write_bytes(patch)
-        else:
-            file = find(patch)
-        job = {"patch": str(file), "out": str(out), "seed": 5, "set": {}, "sync": [], "mod": [], **job}
+        tasks = []
+        for i, (patch, job) in enumerate(jobs):
+            out, file = Path(tmp) / f"{i}.out", Path(tmp) / f"{i}.fxp"
+            if isinstance(patch, bytes):
+                file.write_bytes(patch)
+            else:
+                file = find(patch)
+            tasks.append({"patch": str(file), "out": str(out), "seed": 5, "set": {}, "sync": [], "mod": [], **job})
         # A user folder for this process alone: no settings of the user, and no database that several processes fight over
         env = os.environ | {"SURGE_DATA_HOME": str(FOLDER / "data"), "CFFIXED_USER_HOME": tmp}
         done = subprocess.run([FOLDER / "venv/bin/python", "-I", "-B", WORKER],
-                              input=json.dumps(job), env=env, text=True, capture_output=True)
-        title = f"Surge XT, {patch if isinstance(patch, str) else 'a patch of the song'}"
+                              input=json.dumps(tasks), env=env, text=True, capture_output=True)
+        title = "Surge XT, " + ", ".join(patch if isinstance(patch, str) else "a patch of the song" for patch, _ in jobs)
         if done.returncode:
             raise RuntimeError(f"{title}: {(done.stderr.strip() or f'exit code {done.returncode}')[-1500:]}")
-        for text in done.stdout.splitlines()[:3]:
+        for text in done.stdout.splitlines()[:0 if quiet else 3]:
             print(f"!! {title}: {text}")
-        return out.read_bytes()
+        return [Path(task["out"]).read_bytes() for task in tasks]
 
 
 def _changes(values):
@@ -141,7 +144,7 @@ def play(part, n, patch, *, octave=0, fx="all", set={}, move={}, sync=(), mod=()
     always = {"polylimit": 64, "fx_bypass": FX[fx]} | {f"{s}.pbrange_{d}": part.bendrange for s in "ab" for d in ("up", "dn")}
     job = {"seed": seed, "set": always | dict(set), "sync": list(sync), "mod": list(mod), "blocks": -(-n // BLOCK),
            "position": part.section.beat(-PRE), "events": schedule(part, n, octave, move)}
-    y = np.load(io.BytesIO(_run(patch, job)))[:, :n].T.astype(float)
+    y = np.load(io.BytesIO(run([(patch, job)])[0]))[:, :n].T.astype(float)
     rest, peak = np.abs(y[-SR // 20:]).max(), np.abs(y).max()
     if rest > peak * 1e-3 and peak > 0:
         print(f"!! {part.section.name}/{part.name}: Surge still sounds at the end of the stem and is faded out")
@@ -161,17 +164,6 @@ def surge(patch, **arguments):
     return partial(play, patch=patch, **arguments)
 
 
-def main():
-    if len(sys.argv) not in (2, 3):
-        sys.exit('usage: uv run python -m studio.surge "Category/Name" [filter]      (or the path of an .fxp file)')
-    try:
-        rows = json.loads(_run(Path(sys.argv[1]).read_bytes() if sys.argv[1].endswith(".fxp") else sys.argv[1], {}))
-    except (OSError, RuntimeError, ValueError) as e:
-        sys.exit(str(e))
-    for name, p in rows.items():
-        if len(sys.argv) < 3 or sys.argv[2].lower() in f"{name} {p['label']}".lower():
-            print(f"{name:<22} {p['value']:>9.3f}   {p['low']:g} to {p['high']:g}".ljust(60) + f"{p['label']}: {p['shown']}")
-
-
 if __name__ == "__main__":
+    from .surge_table import main
     main()

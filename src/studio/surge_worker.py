@@ -1,7 +1,8 @@
-"""Plays one part with Surge XT, in a process of its own. surge.py starts it in the Python environment that surge/setup.sh made,
+"""Plays parts with Surge XT, in a process of its own. surge.py starts it in the Python environment that surge/setup.sh made,
 which has surgepy and NumPy but nothing of the studio.
 
-stdin: {"patch": file, "seed": number, "position": of the first sample in beats, "set": {name: value}, "sync": [name],
+stdin: a list of jobs. Each of them is
+       {"patch": file, "seed": number, "position": of the first sample in beats, "set": {name: value}, "sync": [name],
         "mod": [(source, name, depth)], "out": file, "blocks": length, "events": [(block, kind, a, b), ...]}
 The samples go into the file as (2, n) for NumPy. Without events, the parameters of the patch do as JSON. Surge prints its own
 complaints to stdout.
@@ -118,7 +119,7 @@ class Player:
 
 
 if __name__ == "__main__":
-    task = json.load(sys.stdin)
-    player = Player(task)
-    player.prepare(task)
-    (player.play if "events" in task else player.describe)(task)
+    for task in json.load(sys.stdin):
+        player = Player(task)
+        player.prepare(task)
+        (player.play if "events" in task else player.describe)(task)
