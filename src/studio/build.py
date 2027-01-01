@@ -32,7 +32,7 @@ def _one(mod, out, check):
             listen.roll(sec, out / f"{sec.name}.roll{i:02d}.png", bar, end)
     else:
         listen.roll(sec, out / f"{sec.name}.roll.png")
-    log += [f"   {c}" for c in listen.clashes(sec)[:60]]
+    log += [f"   {c}" for c in [*listen.melody(sec), *listen.clashes(sec)[:60]]]
     if check:
         return sec.name, None, "\n".join([f"== {sec.title} ({sec.seconds:.1f} s)", *log])
     if any(p.mix.get("singer") for p in sec.parts) and not voicevox.available():
@@ -117,7 +117,7 @@ def main():
     for src, suffix in versions[::-1]:
         raw, offs = mix.assemble(secs, [sf.read(out / f"{s.name}{src}.wav")[0] for s in secs])
         offs = [o - skip for o in offs]
-        y = mix.master(raw[int(skip * render.SR):], song.LOUDNESS, getattr(song, "CEILING", -1.0))
+        y, gain = mix.master(raw[int(skip * render.SR):], song.LOUDNESS, getattr(song, "CEILING", -1.0))
         wav = DIST / f"{song.NAME}{suffix}.wav"
         tags.append((wav.name, comment(song, singers, bool(suffix))))
         sf.write(wav, y, render.SR, subtype="PCM_24")
@@ -134,8 +134,10 @@ def main():
     if singers:
         for file, text in tags:
             print(f"   {file}: {text}")
-    for o, n in marks:
-        print(f"   {int(o // 60)}:{o % 60:04.1f}  {n}")
+    ends = [o for o, _ in marks[1:]] + [offs[-1] + secs[-1].seconds]
+    print(f"   limiter {listen.reduction(gain)}")
+    for (o, n), end in zip(marks, ends):
+        print(f"   {int(o // 60)}:{o % 60:04.1f}  {n}  | limiter {listen.reduction(gain[int(o * render.SR):int(end * render.SR)])}")
     print(f"-- {time.time() - t0:.1f} s")
 
 

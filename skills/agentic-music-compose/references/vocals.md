@@ -30,7 +30,8 @@
 - The teacher style that supplies the phrasing breaks above G5, counted after the singer's key adjustment, and the note turns
   to noise. `voicevox.CEILING` lowers the adjustment for such phrases. Prefer a key that keeps the tune below it.
 - Use `s0.vvm` from VVM 0.17.1. The one in 0.18.0 has no teacher (style 6000), and its `s1.vvm` does not run on core 0.17.2.
-- `singer` lines in the report list notes more than a semitone off or without a clear pitch. A ひ after a rest can be reported
+- `singer` lines in the report list notes more than a semitone off or without a clear pitch. Newer versions measure the voice
+  before the effects of its part, so doubling or a pitch effect does not count as an error. A ひ after a rest can be reported
   an octave low (about -1194 cents) although it is in tune.
 
 ## Takes

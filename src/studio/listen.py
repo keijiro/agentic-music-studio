@@ -25,6 +25,63 @@ def _pitched(sec):
                 yield p, n
 
 
+def _chord(sec, n):
+    """The chord in which a note spends most of its time, and for how many beats"""
+    t, d, sym = max(sec.chart, key=lambda c: min(n.t + n.d, c[0] + c[1]) - max(n.t, c[0]))
+    return sym, min(n.t + n.d, t + d) - max(n.t, t)
+
+
+def _blocks(sec):
+    """[(first bar, last bar, label)], or the whole section without a label"""
+    ends = [bar - 1 for bar, _ in sec.marks[1:]] + [sec.bars]
+    return [(bar, end, label) for (bar, label), end in zip(sec.marks, ends)] or [(1, sec.bars, "")]
+
+
+def melody(sec):
+    """The tune in numbers, block by block: that of the leads, or of every part that sings if there is no lead. Also names the sung
+    notes that begin before the last one has ended, because one voice cannot sing them."""
+    parts = [p for p in sec.parts if p.notes and not p.drum and not p.mix.get("ignore")]
+    sung = [p for p in parts if any(n.lyric for n in p.notes)]
+    out = []
+    for p in [p for p in parts if p.mix.get("lead")] or sung:
+        sound = lambda b: sec.time(sec.warp(b) if p.swing else b)
+        for first, last, label in _blocks(sec):
+            a, b = (first - 1) * sec.meter, last * sec.meter
+            # the top note, where a lead plays chords
+            top = {round(n.t, 3): n for n in sorted(p.notes, key=lambda n: n.p) if a - 1e-3 <= n.t < b - 1e-3}
+            if not top:
+                continue
+            notes, spans = [top[k] for k in sorted(top)], []
+            for n in notes:
+                u, v = max(n.t, spans[-1][1] if spans else a), min(n.t + n.d, b)
+                if v > u:
+                    spans.append((u, v))
+            time = sum(sound(v) - sound(u) for u, v in spans)
+            off = np.mean([abs(n.t - round(n.t)) > 1e-3 for n in notes])
+            line = (f"tune     {f'[{first:3d}-{last:3d}] {label} ' if label else ''}{p.name}: {len(notes)} notes, "
+                    f"{name(min(n.p for n in notes))}-{name(max(n.p for n in notes))}, {len(notes) / max(time, 1e-3):.1f} a second, "
+                    f"{time / (sec.time(b) - sec.time(a)):.0%} of the time, {off:.0%} off the beat")
+            if sec.chart:
+                inside = [n.d for n in notes for sym, ov in [_chord(sec, n)] if ov > 0 and n.p % 12 in harmony.tones(sym)]
+                line += f", {sum(inside) / sum(n.d for n in notes):.0%} chord tones"
+            out.append(line)
+    for p in sung:
+        notes = sorted((n for n in p.notes if n.lyric), key=lambda n: n.t)
+        for x, y in zip(notes, notes[1:]):
+            if x.t + x.d > y.t + 1e-3:
+                out.append(f"!! bar {y.t / sec.meter + 1:6.2f}  {p.name}: {y.lyric} begins {x.t + x.d - y.t:.2f} beats before "
+                           f"{x.lyric} has ended")
+    return out
+
+
+def reduction(gain):
+    """What the limiter takes away, in dB"""
+    if not len(gain):
+        return "-"
+    x = -20 * np.log10(np.clip(gain, 1e-6, 1)) + 0.0
+    return f"mean {x.mean():.1f}  90% {np.percentile(x, 90):.1f}  99% {np.percentile(x, 99):.1f}  max {x.max():.1f} dB"
+
+
 def clashes(sec, min_beats=0.45):
     """Long notes outside the written chord's scale, and minor-ninth/semitone rubs between parts."""
     out, seen = [], set()
@@ -32,9 +89,7 @@ def clashes(sec, min_beats=0.45):
     for pn, n in notes:
         if not sec.chart:
             break
-        # judge a note by the chord it spends most of its time in
-        best = max(sec.chart, key=lambda c: min(n.t + n.d, c[0] + c[1]) - max(n.t, c[0]))
-        sym, ov = best[2], min(n.t + n.d, best[0] + best[1]) - max(n.t, best[0])
+        sym, ov = _chord(sec, n)
         key = (round(n.t, 2), n.p % 12)
         if ov * 60 / sec.bpm(n.t) > 0.24 and n.p % 12 not in harmony.scale(sym) and key not in seen:
             seen.add(key)
@@ -98,11 +153,11 @@ def audibility(solo, lead):
 
 
 def intonation(x, notes):
-    """Pitch of every longer sung note against the score, measured by autocorrelation -> [(start, pitch, mora, cents or None)]"""
+    """Pitch of every longer sung note against the score, measured by autocorrelation in a mono signal
+    -> [(start, pitch, mora, cents or None)]"""
     n, out = 4096, []
     win = np.hanning(n)
     rw = np.fft.irfft(np.abs(np.fft.rfft(win, 4 * n)) ** 2)[:600]
-    x = x.mean(axis=1)
     for a, b, p, mora in notes:
         c = int((a + b) / 2 * SR)
         s = x[c - n // 2:c + n // 2]
@@ -137,8 +192,9 @@ def report(sec, mix, solo):
     lev = sorted(((lufs(v[a:b]), k) for k, v in solo.items()), reverse=True)
     out.append("   stems    " + "  ".join(f"{k} {v:.0f}" for v, k in lev))
     for p in sec.parts:
-        if p.mix.get("singer") and p.name in solo:
-            ck = intonation(solo[p.name], [(a + PRE, b + PRE, q, n.lyric) for a, b, q, _, n in p.played if n.lyric])
+        if p.mix.get("singer") and p.sung is not None:
+            # Doubling, reverb and bends are effects. They would only confuse the measurement.
+            ck = intonation(p.sung, [(a + PRE, b + PRE, q, n.lyric) for a, b, q, _, n in p.played if n.lyric])
             off = [c for c in ck if c[3] is None or abs(c[3]) > 100]
             out.append(f"   singer   {p.name}: {len(ck)} notes measured, median error "
                        f"{np.median([abs(c[3]) for c in ck if c[3] is not None]):.0f} cents, {len(off)} beyond a semitone or unpitched")

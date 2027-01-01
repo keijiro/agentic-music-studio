@@ -79,6 +79,7 @@ class Part:
         self.dyns: list[tuple[float, float, list[float]]] = []
         self.pedals: list[float] = []
         self.voices: list[str] = []     # the VOICEVOX singers in this part, filled in by the mixer
+        self.sung = None                # what it sang, before its effects and in mono: also by the mixer
 
     @property
     def sampled(self):

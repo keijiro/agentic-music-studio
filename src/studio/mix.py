@@ -79,8 +79,8 @@ def drive(x, amount):
     return signal.resample_poly(y, 1, 2, axis=0)[:len(x)] * ref
 
 
-def limit(x, ceiling=-1.0, look=0.004, rel=0.08):
-    """Look-ahead limiter working on 4x oversampled peaks."""
+def limiter(x, ceiling=-1.0, look=0.004, rel=0.08):
+    """The gain of a look-ahead limiter working on 4x oversampled peaks"""
     c = db(ceiling)
     pk = np.abs(signal.resample_poly(x, 4, 1, axis=0)).max(axis=1)[:len(x) * 4].reshape(-1, 4).max(axis=1)
     pk = np.maximum(pk, np.abs(x).max(axis=1))
@@ -96,9 +96,11 @@ def limit(x, ceiling=-1.0, look=0.004, rel=0.08):
         g = t if t < g else k * g + (1 - k) * t
         out[i] = g
     env = np.minimum(np.repeat(out, step)[:len(hold)], hold)
-    env = uniform_filter1d(env, n)
-    y = x * env[:, None]
-    return np.clip(y, -c, c)
+    return uniform_filter1d(env, n)
+
+
+def limit(x, ceiling=-1.0, look=0.004, rel=0.08):
+    return np.clip(x * limiter(x, ceiling, look, rel)[:, None], -db(ceiling), db(ceiling))
 
 
 def duck(x, times, depth, rel=0.16):
@@ -295,7 +297,8 @@ def needs_stem(part):
 
 def mix_section(sec, stems):
     """-> (stereo buffer starting PRE seconds before the downbeat, {part: processed stem}, the same without vocals)
-    Leaves the VOICEVOX singers that were heard in each part, its effects included, in part.voices."""
+    Leaves the VOICEVOX singers that were heard in each part, its effects included, in part.voices, and what a part sang, before
+    its effects and in mono, in part.sung."""
     n = int((sec.seconds + PRE + 9) * SR)
     dry, send, solo = np.zeros((2, n, 2)), np.zeros((2, n, 2)), {}
     kicks = [PRE + e[0] for p in sec.parts if p.name.startswith("kick") for e in p.events() if e[2] == "on"]
@@ -321,6 +324,7 @@ def mix_section(sec, stems):
                 if m.get("singer"):
                     print(f"!! {p.name}: VOICEVOX is not installed (see README), using the formant guide vocal")
                 x = sing(x, sung)
+        p.sung = x.mean(axis=1).astype(np.float32) if sung and not p.synth else None
         x = eq(x, m["eq"])
         if m["comp"]:
             x = x / (np.abs(x).max() + 1e-9) * 0.7
@@ -377,11 +381,13 @@ def assemble(sections, mixes):
 
 
 def master(x, target=-14.0, ceiling=-1.0):
+    """-> (the master, the gain of its limiter)"""
     x = eq(x, [("hp", 28), ("pk", 280, -1.2, 0.8), ("hs", 9500, 1.5)])
     for _ in range(3):       # gain into the limiter until the integrated loudness lands on the target
         y = limit(x, ceiling)
         x = x * db(target - lufs(y))
-    y = limit(x, ceiling)
+    gain = limiter(x, ceiling)
+    y = np.clip(x * gain[:, None], -db(ceiling), db(ceiling))
     f = int(3.0 * SR)
     y[-f:] *= np.linspace(1, 0, f)[:, None] ** 2
-    return y
+    return y, gain

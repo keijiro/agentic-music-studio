@@ -39,6 +39,7 @@ class BuildTests(unittest.TestCase):
             result = subprocess.run([sys.executable, "-m", "studio.build", "songs/demo"], cwd=root, text=True,
                                     capture_output=True, env=os.environ | {"STUDIO_HOME": str(SF2.parent.parent)})
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertRegex(result.stdout, r"0:00\.6  track  \| limiter mean \d")
             info = sf.info(root / "dist" / "demo.wav")
             self.assertEqual((info.samplerate, info.channels, info.subtype), (48000, 2, "PCM_24"))
             for name in ("dist/demo.mp3", "dist/demo.mid", "build/demo/overview.png", "build/demo/marks.json"):

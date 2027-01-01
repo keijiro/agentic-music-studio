@@ -75,7 +75,7 @@ MP3 のコメントには、その版で実際に鳴っている VOICEVOX の歌
 
 ```sh
 uv run python -m studio.build songs/my_song            # dist/ に WAV、MP3、MIDI を書き出す
-uv run python -m studio.build songs/my_song --check    # 譜面の検査とピアノロールのみ
+uv run python -m studio.build songs/my_song --check    # 譜面の検査、旋律の統計、ピアノロールのみ
 uv run python -m studio.ab songs/my_song               # 前の版と今の版を、音量を揃えて交互に並べる
 uv run python -m studio.audition songs/my_song         # 使用する音色の音程とアタックを測る
 uv run python -m studio.sf2 guitar                     # 音色を名前で探す

@@ -71,6 +71,12 @@ without `studio.ab` keep nothing, so copy `dist/` there.
   the lead is being buried.
 - `stems`: loudness of each part after mixing. Use it to find what covers the lead.
 - `singer`: sung notes that are off pitch. See the vocals reference for false alarms.
+- `tune` (newer versions, also with `--check`): the lead in numbers, block by block. Compare the blocks: a chorus that has the
+  range, the density and the rhythm of the verse does not stand out. The share of chord tones is a description, not a mark.
+- `!! ... begins ... before ... has ended`: two sung notes overlap. The singer finishes the first and comes in late with the second.
+- `limiter` (newer versions, below `master`): how far the peaks are pushed down, over the whole song and in every block. A mean of
+  1 to 2 dB in the loudest blocks is usual for a loud song. If one block has much more than the others, lower its `Section.loud` or
+  tame the part that makes its peaks. If all of them do, lower `LOUDNESS`.
 
 ## References
 
