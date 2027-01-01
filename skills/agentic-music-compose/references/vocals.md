@@ -14,6 +14,9 @@
   `vocal` parts, harmonies included, are left out of the off-vocal version (`OFFVOCAL = True` in `song.py`).
 - `mix["singer"] = "四国めたん"` (a name in `voicevox.SINGERS`) hands the part to VOICEVOX. A part with lyrics but no
   singer is sung by the formant voice in `voice.py`, which is only a guide.
+- Newer versions know 四国めたん (also あまあま, ヒソヒソ and セクシー, as in `四国めたん（ヒソヒソ）`), 春日部つむぎ, 雨晴はう, 波音リツ,
+  冥鳴ひまり, 九州そら (also あまあま) and WhiteCUL. Their terms allow songs, also commercial ones, with the credit below. For anybody else
+  in `s0.vvm`, read `voicevox/models/TERMS.txt` first, and add the style as the comment at `SINGERS` says.
 - **The credit is required.** Set `VOCAL = "VOICEVOX:<singer>"` in `song.py`, and tell the user that it must accompany the
   song wherever it is published. The build adds every singer that you left out to the comment tag and prints the tags of both
   versions: an off-vocal version with voice samples in it needs a credit too. An effect in `fx` that

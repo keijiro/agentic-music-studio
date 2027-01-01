@@ -31,9 +31,12 @@ FPS = 93.75
 PAD = 0.3           # seconds of rest around a phrase: room for the first consonant and the release
 BREATH = 0.25       # a longer gap starts a new phrase
 JOIN = 0.07         # a shorter gap is sung through
-# name: (style id, key range adjustment: the teacher sings this much higher, as in the VOICEVOX editor)
-SINGERS = {"四国めたん": (3002, -4), "四国めたん（ヒソヒソ）": (3037, -4), "四国めたん（セクシー）": (3004, -4),
-           "春日部つむぎ": (3008, -2), "雨晴はう": (3010, 0), "九州そら（あまあま）": (3015, -2)}
+# name: (style id, key range adjustment: the teacher sings this much higher). The adjustments are those of the VOICEVOX editor, in its
+# src/song/workaroundKeyRangeAdjustment.ts, except for ヒソヒソ (-9 there), which keeps the takes of older songs. A song can add
+# any other style of s0.vvm, once its terms are read: "VOICEVOX:" and the name have to be enough for a credit.
+SINGERS = {"四国めたん": (3002, -4), "四国めたん（あまあま）": (3000, -4), "四国めたん（ヒソヒソ）": (3037, -4),
+           "四国めたん（セクシー）": (3004, -4), "春日部つむぎ": (3008, -2), "雨晴はう": (3010, 0), "波音リツ": (3009, -8),
+           "冥鳴ひまり": (3014, -7), "九州そら": (3016, -7), "九州そら（あまあま）": (3015, -2), "WhiteCUL": (3023, -6)}
 VOWELS = dict(a="ア", i="イ", u="ウ", e="エ", o="オ", N="ン")
 used: set[str] = set()      # the singers heard since this was last cleared, without their styles
 SPELL = {"を": "オ", "ヲ": "オ", "づ": "ズ", "ヅ": "ズ", "ぢ": "ジ", "ヂ": "ジ"}      # kana the core refuses
