@@ -14,6 +14,7 @@ from .score import stress
 from .voice import sing
 
 db = lambda g: 10 ** (g / 20)
+GHOST = 60          # the velocity up to which a stroke of the kick does not pump
 _meter = pyln.Meter(SR)
 
 
@@ -101,7 +102,7 @@ def limit(x, ceiling=-1.0, look=0.004, rel=0.08):
 
 
 def duck(x, times, depth, rel=0.16):
-    """Side-chain pump: dip the gain at each time (seconds in the stem) and let it recover."""
+    """A hard side chain: cut the gain at each time (seconds in the stem) and let it recover. For a smooth one see pump."""
     t = np.arange(len(x)) / SR
     g = np.ones(len(x))
     for a in times:
@@ -110,6 +111,34 @@ def duck(x, times, depth, rel=0.16):
             u = (t[i:j] - a) / rel
             g[i:j] = np.minimum(g[i:j], 1 - depth * np.where(u < 0, 1, np.exp(-np.maximum(u, 0) ** 1.6 * 1.8)))
     return x * g[:, None]
+
+
+def pump(section, n, times, depth, back):
+    """A smooth side chain -> gain for n samples, which closes in the 6 ms before each time (seconds in the stem) and swells back
+    over `back` beats. The slow return is what makes sustained chords and basses dance."""
+    if not (0 <= depth <= 1 and back > 0):
+        raise ValueError(f"pump takes a depth from 0 to 1 and a number of beats, not {(depth, back)}")
+    g, rise = np.zeros(n), round(0.006 * SR)
+    for a in times:
+        rel = max(0.03, back * 60 / section.bpm(section.beat(a - PRE)))
+        t = np.arange(-rise, round(rel * SR)) / SR
+        shape = np.where(t < 0, synth.ease(1 + t / 0.006), 1 - synth.ease((t - 0.018) / (rel - 0.018)) ** 0.8)
+        i = round(a * SR) - rise
+        u, v = max(0, i), min(n, i + len(shape))
+        if v > u:
+            g[u:v] = np.maximum(g[u:v], shape[u - i:v - i])
+    return 1 - depth * g
+
+
+def hole(x, spans, depth):
+    """Make room for a voice: take `depth` of the middle of the band, 600 to 3800 Hz, out of the centre during the spans (from, to)
+    in seconds of the stem. The sides stay as they are, so the chords keep their width."""
+    gate = np.zeros(len(x))
+    for a, b in spans:
+        gate[max(0, round((a - 0.04) * SR)):max(0, round((b + 0.05) * SR))] = 1
+    gate = uniform_filter1d(gate, round(0.12 * SR))
+    mid = signal.sosfiltfilt(signal.butter(2, [600, 3800], "bandpass", fs=SR, output="sos"), x.mean(axis=1))
+    return x - (depth * gate * mid)[:, None]
 
 
 # ---- colour and movement -----------------------------------------------------------------------------------
@@ -270,6 +299,9 @@ def mix_section(sec, stems):
     n = int((sec.seconds + PRE + 9) * SR)
     dry, send, solo = np.zeros((2, n, 2)), np.zeros((2, n, 2)), {}
     kicks = [PRE + e[0] for p in sec.parts if p.name.startswith("kick") for e in p.events() if e[2] == "on"]
+    beats = [PRE + a for p in sec.parts if p.name.startswith("kick") for a, _, _, v, _ in p.played if v > GHOST]
+    beats += [PRE + sec.time(b) for b in sec.pulse]
+    leads = {p.name: [(a + PRE, b + PRE) for a, b, *_ in p.played] for p in sec.parts if p.mix.get("lead") and p.name in stems}
     for p in sec.parts:
         if p.name not in stems:
             continue
@@ -303,8 +335,14 @@ def mix_section(sec, stems):
         buf = np.zeros((n, 2))
         add(buf, x)
         if m["delay"]:
-            beats, fb, amt = m["delay"]
-            add(buf, echo(x, beats * 60 / sec.bpm(sec.beats / 2), fb, amt))
+            time, fb, amt = m["delay"]
+            add(buf, echo(x, time * 60 / sec.bpm(sec.beats / 2), fb, amt))
+        # These two act on what goes to the reverb as well.
+        if m["pump"]:
+            buf *= pump(sec, n, beats, *m["pump"])[:, None]
+        room = [span for name, spans in leads.items() if name != p.name for span in spans]
+        if m["hole"] and room:
+            buf = hole(buf, room, m["hole"])
         k = int(bool(m.get("vocal")))
         # Apply section-specific rides after loudness matching and before summing.
         automate = m.get("automation")

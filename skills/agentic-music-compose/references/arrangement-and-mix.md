@@ -43,6 +43,12 @@ The renderer fails on a bank that does not exist instead of falling back to anot
 - A part's `fx` are functions on its stem: 48 kHz stereo, starting `render.PRE` seconds before the first beat.
   Convert beats with `section.time(beat) + PRE`.
 - `mix.throw` echoes chosen notes only. `mix.shimmer` is a reverb an octave up, for glassy sustained parts.
-- Parts whose name starts with `kick` trigger `duck` on the others.
+- Parts whose name starts with `kick` push the others aside. `pump=(depth, beats)` closes a part smoothly and lets it swell back
+  over that many beats (newer versions): about `(0.8, 0.5)` for a sub bass, `(0.5, 0.5)` for a bass, `(0.5, 0.8)` for held chords,
+  `(0.3, 0.4)` for short ones. Ghost strokes of the kick do not count. `Section(pulse=[beats])` keeps the pump going where no
+  kick plays. `duck` is the older, harder version, with a fixed return.
+- `hole=0.3` takes 3 dB out of the middle of a part, 600 to 3800 Hz in the centre, while a part with `mix["lead"]` plays (newer
+  versions). Give it to chords and pads that cover the voice, before you lower them: their width and their level between the
+  phrases stay.
 - Give the kick and the bass next to no reverb, and high-pass everything that does not need its low end.
 - Some samples ring for seconds with every effect off (the concert bass drum, 8:116). Shorten them with a window in `fx`.

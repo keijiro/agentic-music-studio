@@ -64,7 +64,7 @@ class Part:
     def __init__(self, section, name, patch, *, drum=False, level=-6.0, pan=0.0, rev=0.2, gate=0.94,
                  legato=False, expr=False, vib=0, human=(5, 4), push=0.0, strum=0.0, swing=True, accent=5,
                  bendrange=12, eq=(), comp=None, drive=0.0, chorus=0.0, delay=None, width=1.0, duck=0.0, fx=(), cc=None,
-                 glide=0.0, synth=None):
+                 glide=0.0, synth=None, pump=None, hole=0.0):
         self.glide = glide      # ms of portamento between connected notes
         self.synth = synth      # an instrument that plays this part instead of the SoundFont, see synth.py
         self.section, self.name, self.patch, self.drum = section, name, patch, drum
@@ -72,7 +72,7 @@ class Part:
         self.human, self.push, self.strum, self.swing, self.accent = human, push, strum, swing, accent
         self.bendrange = bendrange
         self.mix = dict(level=level, pan=pan, rev=rev, eq=list(eq), comp=comp, drive=drive, chorus=chorus,
-                        delay=delay, width=width, duck=duck, fx=list(fx))
+                        delay=delay, width=width, duck=duck, fx=list(fx), pump=pump, hole=hole)
         self.static_cc = cc or {}
         self.notes: list[Note] = []
         self.ccs: list[tuple[float, int, int]] = []
@@ -269,12 +269,13 @@ class Section:
     """A stretch of music with one meter. tempo = number or [(beat, bpm), ...] (linear between points)."""
 
     def __init__(self, name, *, title="", meter=4.0, bars=8, tempo=120, swing=0.5, space="hall", loud=-16.0,
-                 chart=None, bus=(), gap=0.0, wet=1.0, swing_unit=1.0, marks=None):
+                 chart=None, bus=(), gap=0.0, wet=1.0, swing_unit=1.0, marks=None, pulse=()):
         self.name, self.title, self.meter, self.bars = name, title or name, float(meter), bars
         self.swing, self.space, self.loud, self.gap, self.wet = swing, space, loud, gap, wet
         self.bus = list(bus)
         self.swing_unit = swing_unit        # 1.0 swings the eighths of a beat, 0.5 swings the sixteenths
         self.marks = marks or []            # [(bar, label), ...]: a long section is reported and drawn block by block
+        self.pulse = pulse                  # beats on which the parts with a pump dip even where no kick plays
         self.parts: list[Part] = []
         self.beats = self.meter * bars
         pts = [(0.0, float(tempo))] if isinstance(tempo, (int, float)) else [(float(a), float(b)) for a, b in tempo]
