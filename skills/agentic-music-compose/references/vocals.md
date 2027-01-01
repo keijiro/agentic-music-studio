@@ -15,7 +15,15 @@
 - `mix["singer"] = "四国めたん"` (a name in `voicevox.SINGERS`) hands the part to VOICEVOX. A part with lyrics but no
   singer is sung by the formant voice in `voice.py`, which is only a guide.
 - **The credit is required.** Set `VOCAL = "VOICEVOX:<singer>"` in `song.py`, and tell the user that it must accompany the
-  song wherever it is published.
+  song wherever it is published. The build adds every singer that you left out to the comment tag and prints the tags of both
+  versions: an off-vocal version with voice samples in it needs a credit too. An effect that takes sung
+  audio from a cache of its own hides the singer. Then the names noted by an earlier build, in `build/<song>/*.voices.json`,
+  are used: after deleting those files, clear that cache as well.
+
+## Ornaments
+
+- The suffixes of `mel` are sung: `<` scoops into the note, `>` lets its end fall, `!` and `^` are louder, `?` is softer,
+  `'` and `^` are short. The bends are applied after `mix["tune"]`, so a tune does not have to know about them.
 
 ## Limits of VOICEVOX
 
@@ -24,11 +32,13 @@
 - Use `s0.vvm` from VVM 0.17.1. The one in 0.18.0 has no teacher (style 6000), and its `s1.vvm` does not run on core 0.17.2.
 - `singer` lines in the report list notes more than a semitone off or without a clear pitch. A ひ after a rest can be reported
   an octave low (about -1194 cents) although it is in tune.
+
 ## Takes
 
 - The teacher's prediction varies between runs. `build/voice/` therefore holds the takes: deleting it changes the performance.
   Never clear it without asking, and keep it if the user likes the current take.
-- Changing notes, words, timing or dynamics of a phrase makes a new take of that phrase. Changing only the mix does not.
+- Changing notes, words, timing, dynamics or ornaments of a phrase makes a new take of that phrase. Changing only the mix does
+  not.
 
 ## Tuning
 

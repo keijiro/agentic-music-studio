@@ -38,6 +38,11 @@ def morae(text: str) -> list[str]:
     return re.findall(r"[ぁ-んァ-ヶー][ゃゅょャュョぁぃぅぇぉァィゥェォ]?", re.sub(r"\s", "", text))
 
 
+def stress(tag: str) -> int:
+    """What the accent and ghost suffixes add to the velocity of a note."""
+    return 14 * ("!" in tag) + 18 * ("^" in tag) - 30 * ("?" in tag)
+
+
 def name(p: int) -> str:
     return f"{NAMES[p % 12]}{p // 12 - 1}"
 
@@ -71,6 +76,7 @@ class Part:
         self.ccs: list[tuple[float, int, int]] = []
         self.dyns: list[tuple[float, float, list[float]]] = []
         self.pedals: list[float] = []
+        self.voices: list[str] = []     # the VOICEVOX singers in this part, filled in by the mixer
 
     # ---- writing -------------------------------------------------------------------------------------------
     def at(self, bar, beat=0.0):
@@ -181,7 +187,7 @@ class Part:
                 v += self.accent
             elif abs(pos - round(pos)) > 1e-3:
                 v -= self.accent * 0.6
-            v += 14 * ("!" in n.tag) + 18 * ("^" in n.tag) - 30 * ("?" in n.tag)
+            v += stress(n.tag)
             if self.expr:
                 v = 50 + v * 0.55
             played.append([t0, max(t1, t0 + 0.03), n.p, int(max(1, min(127, round(v)))), n])

@@ -38,7 +38,25 @@ def _one(mod, out, check):
     m, solo, band = mix.mix_section(sec, render.render(sec))
     sf.write(out / f"{sec.name}.wav", m, render.SR, subtype="FLOAT")
     sf.write(out / f"{sec.name}.band.wav", band, render.SR, subtype="FLOAT")
+    _note_voices(sec, out / f"{sec.name}.voices.json")
     return sec.name, out / f"{sec.name}.wav", "\n".join([listen.report(sec, m, solo), *log])
+
+
+def _note_voices(sec, path):
+    """Keep the singers of every part. A part whose effects took the voice from a cache of their own names nobody: what was
+    known about it stays."""
+    old = json.loads(path.read_text()) if path.exists() else {}
+    known = {p.name: {"vocal": bool(p.mix.get("vocal")), "singers": p.voices or old.get(p.name, {}).get("singers", [])}
+             for p in sec.parts if p.notes}
+    path.write_text(json.dumps({k: v for k, v in known.items() if v["singers"]}, ensure_ascii=False, indent=1))
+
+
+def comment(song, parts, offvocal=False):
+    """The comment tag of a version. Every VOICEVOX singer that is heard in it gets a credit, whether song.py names them or not."""
+    text = song.COMMENT + (f" / Vocal: {song.VOCAL}" if hasattr(song, "VOCAL") and not offvocal else "")
+    heard = sorted({f"VOICEVOX:{s}" for p in parts if not (offvocal and p["vocal"]) for s in p["singers"]})
+    missing = [s for s in heard if s not in text]
+    return text + (f" / Voices: {', '.join(missing)}" if missing else "")
 
 
 def main():
@@ -61,30 +79,35 @@ def main():
         print(log)
     if a.check:
         return
-    if a.only and not all((out / f"{n}.wav").exists() for n in song.SECTIONS):
+    if a.only and not all((out / f"{n}{x}").exists() for n in song.SECTIONS for x in (".wav", ".voices.json")):
         print(f"-- {time.time() - t0:.1f} s (partial build)")
         return
     # a complete set of sections is mastered into the deliverables
     secs = [importlib.import_module(f"{pkg}.{n}").make() for n in song.SECTIONS]
     DIST.mkdir(exist_ok=True)
     skip = getattr(song, "SKIP", 0.0)           # seconds trimmed from the front (a silent pickup bar)
+    singers = [p for s in secs for p in json.loads((out / f"{s.name}.voices.json").read_text()).values()]
+    tags = []
     versions = [("", "")] + ([(".band", "-offvocal")] if getattr(song, "OFFVOCAL", False) else [])
     for src, suffix in versions[::-1]:
         raw, offs = mix.assemble(secs, [sf.read(out / f"{s.name}{src}.wav")[0] for s in secs])
         offs = [o - skip for o in offs]
         y = mix.master(raw[int(skip * render.SR):], song.LOUDNESS, getattr(song, "CEILING", -1.0))
         wav = DIST / f"{song.NAME}{suffix}.wav"
-        credit = f" / Vocal: {song.VOCAL}" if hasattr(song, "VOCAL") and not suffix else ""
+        tags.append((wav.name, comment(song, singers, bool(suffix))))
         sf.write(wav, y, render.SR, subtype="PCM_24")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libmp3lame", "-b:a", "320k",
                         "-metadata", f"title={song.TITLE}{' (off vocal)' if suffix else ''}", "-metadata", f"artist={song.ARTIST}",
-                        "-metadata", f"comment={song.COMMENT}{credit}", wav.with_suffix(".mp3")], check=True)
+                        "-metadata", f"comment={tags[-1][1]}", wav.with_suffix(".mp3")], check=True)
     render.full_midi(secs, offs, DIST / f"{song.NAME}.mid")
     marks = [(max(0.0, o + s.time((bar - 1) * s.meter)), label) for o, s in zip(offs, secs) for bar, label in (s.marks or [(1, s.title)])]
     (out / "marks.json").write_text(json.dumps(marks, ensure_ascii=False, indent=1))
     listen.overview(y, marks, out / "overview.png")
     print(f"== master  {len(y) / render.SR:.1f} s, {mix.lufs(y):.1f} LUFS, balance "
           + "  ".join(f"{k} {v:.1f}" for k, v in listen.balance(y).items()))
+    if singers:
+        for file, text in tags:
+            print(f"   {file}: {text}")
     for o, n in marks:
         print(f"   {int(o // 60)}:{o % 60:04.1f}  {n}")
     print(f"-- {time.time() - t0:.1f} s")

@@ -1,13 +1,17 @@
 """A real singer: VOICEVOX Song (voicevox_core) sings the parts that name one in mix["singer"].
 
 A "singing teacher" (style 6000) turns the score into phonemes, pitch and volume; the singer's own style turns those into
-sound. Phrases are rendered one by one and cached. Models are found by paths.py (see README). Generated audio must be credited.
+sound. Phrases are rendered one by one and cached. Models are found by paths.py (see README). Generated audio must be credited:
+`used` collects the names, and studio.build writes them into the tags.
 """
 from __future__ import annotations
 
 import hashlib
 import io
+import re
 from functools import lru_cache
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import soundfile as sf
@@ -30,6 +34,7 @@ JOIN = 0.07         # a shorter gap is sung through
 SINGERS = {"四国めたん": (3002, -4), "四国めたん（ヒソヒソ）": (3037, -4), "四国めたん（セクシー）": (3004, -4),
            "春日部つむぎ": (3008, -2), "雨晴はう": (3010, 0), "九州そら（あまあま）": (3015, -2)}
 VOWELS = dict(a="ア", i="イ", u="ウ", e="エ", o="オ", N="ン")
+used: set[str] = set()      # the singers heard since this was last cleared, without their styles
 SPELL = {"を": "オ", "ヲ": "オ", "づ": "ズ", "ヅ": "ズ", "ぢ": "ジ", "ヂ": "ジ"}      # kana the core refuses
 
 
@@ -72,13 +77,36 @@ def phrases(notes):
     return out
 
 
-def _phrase(score, gain, style, adj, tune=None):
-    """score: [(frames, mora, pitch or None)] -> mono audio at SR"""
+def _bend(tags, lengths):
+    """The pitch ornaments in semitones, frame by frame, shaped as in score.Part.events:  <  scoops in   >  falls off"""
+    out = np.zeros(sum(lengths))
+    end = 0
+    for tag, n in zip(tags, lengths, strict=True):
+        start, end = end, end + n
+        t = np.arange(n) + 0.5
+        if "<" in tag:
+            out[start:end] -= 1.3 * np.clip(1 - t / min(0.11 * FPS, n * 0.4), 0, 1) ** 1.5
+        if ">" in tag:
+            out[start:end] -= 4 * np.clip((t / n - 0.55) / 0.45, 0, 1) ** 1.6
+    return out
+
+
+def _clean(x):
+    """The model leaves a faint tone at exactly half its sampling rate. Put a zero there, a few dozen hertz wide."""
+    r = 0.98
+    return signal.lfilter([(1 + r) / 2, (1 + r) / 2], [1, r], x)
+
+
+def _phrase(score, gain, style, adj, tune=None, tags=()):
+    """score: [(frames, mora, pitch or None)], tags: the suffixes of each of them -> mono audio at SR"""
     # Teacher predictions vary between runs. Key by the tuning version so
     # repeated mixes reuse the same take, just as for unedited phrases.
     params = (VERSION, score, [round(g, 4) for g in gain], style, adj)
     if tune:
         params += (tune[0],)
+    bent = any(c in tag for tag in tags for c in "<>")
+    if bent:            # plain phrases keep the key, and so the take, that they had before ornaments were sung
+        params += (("bend", *tags),)
     key = hashlib.sha256(repr(params).encode()).hexdigest()[:20]
     path = CACHE / f"{key}.wav"
     if not path.exists():
@@ -88,20 +116,26 @@ def _phrase(score, gain, style, adj, tune=None):
         q.f0 = [f * 2 ** (adj / 12) for f in q.f0]
         if tune:
             tune[1](q, score)
+        if bent:
+            q.f0 = [float(f) for f in np.array(q.f0) * 2 ** (_bend(tags, [s[0] for s in score]) / 12)]
         g = np.convolve(np.pad(np.repeat(gain, [s[0] for s in score]), 4, mode="edge"), np.ones(9) / 9, "valid")
         q.volume = [float(a * b) for a, b in zip(q.volume, g, strict=True)]
         wav = _engine().frame_synthesis(q, style)
         CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(wav)
-        tmp.replace(path)
+        # Sections are built in parallel and may sing the same phrase at the same moment. The first take stays.
+        with TemporaryDirectory(dir=CACHE) as folder:
+            tmp = Path(folder) / path.name
+            tmp.write_bytes(wav)
+            if not path.exists():
+                tmp.replace(path)
     x, sr = sf.read(io.BytesIO(path.read_bytes()), always_2d=True)
     k = np.gcd(SR, sr)
-    return signal.resample_poly(x.mean(axis=1), SR // k, sr // k)
+    return signal.resample_poly(_clean(x.mean(axis=1)), SR // k, sr // k)
 
 
 def sing(notes, n, singer, tune=None):
     """notes: [(start, end, midi pitch, mora, dynamic)] in seconds of the stem -> stereo stem of n samples.
+    A sixth item may hold the suffixes of the note. < and > bend its pitch after tune; accents belong into the dynamic.
     Optional tune is a (version, edit) pair. edit(query, score) edits phonemes, pitch and volume before score dynamics.
     tune can also select a pair by phrase start time (seconds in the stem).
     For layered vocals, singer(start, render) can combine render(name) takes of the same phrase.
@@ -110,24 +144,28 @@ def sing(notes, n, singer, tune=None):
     for ph in phrases(notes):
         # frames are counted from the start of the stem, so that rounding never accumulates
         f0 = round((ph[0][0] - PAD) * FPS)
-        score, gain, pos = [], [], 0
-        for a, b, p, mora, v in ph:
+        score, gain, tags, pos = [], [], [], 0
+        for a, b, p, mora, v, *tag in ph:
             i = max(pos, round(a * FPS) - f0)
             j = max(i + 2, round(b * FPS) - f0)
             if i > pos:
                 score.append((i - pos, "", None))
                 gain.append(gain[-1] if gain else v / 100)
+                tags.append("")
             score.append((j - i, mora, p))
             gain.append(v / 100)
+            tags.append(tag[0] if tag else "")
             pos = j
         score.append((round(PAD * FPS), "", None))
         gain.append(gain[-1])
+        tags.append("")
         start = ph[0][0]
         edit = tune(start) if callable(tune) else tune
 
         def render(name):
             style, adj = SINGERS[name]
-            return _phrase(score, gain, style, max(adj, max(x[2] for x in ph) - CEILING), edit)
+            used.add(re.split("[（(]", name)[0])
+            return _phrase(score, gain, style, max(adj, max(x[2] for x in ph) - CEILING), edit, tags)
 
         y = singer(start, render) if callable(singer) else render(singer)
         s = round(f0 * SR / FPS)

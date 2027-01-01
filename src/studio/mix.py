@@ -10,6 +10,7 @@ from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 from . import voicevox
 from .render import PRE, SR, read_stem
+from .score import stress
 from .voice import sing
 
 db = lambda g: 10 ** (g / 20)
@@ -258,7 +259,8 @@ def add(dst, src, at=0):
 
 # ---- section and song --------------------------------------------------------------------------------------
 def mix_section(sec, stems):
-    """-> (stereo buffer starting PRE seconds before the downbeat, {part: processed stem}, the same without vocals)"""
+    """-> (stereo buffer starting PRE seconds before the downbeat, {part: processed stem}, the same without vocals)
+    Leaves the VOICEVOX singers that were heard in each part, its effects included, in part.voices."""
     n = int((sec.seconds + PRE + 9) * SR)
     dry, send, solo = np.zeros((2, n, 2)), np.zeros((2, n, 2)), {}
     kicks = [PRE + e[0] for p in sec.parts if p.name.startswith("kick") for e in p.events() if e[2] == "on"]
@@ -266,10 +268,11 @@ def mix_section(sec, stems):
         if p.name not in stems:
             continue
         m, x = p.mix, read_stem(stems[p.name])
+        voicevox.used.clear()
         sung = [(a + PRE, b + PRE, q, k.lyric) for a, b, q, _, k in getattr(p, "played", []) if k.lyric]
         if sung and m.get("singer") and voicevox.available():
-            x = voicevox.sing([(a + PRE, b + PRE, q, k.lyric, k.v) for a, b, q, _, k in p.played if k.lyric],
-                              len(x), m["singer"], m.get("tune"))
+            x = voicevox.sing([(a + PRE, b + PRE, q, k.lyric, max(1, k.v + stress(k.tag)), k.tag)
+                               for a, b, q, _, k in p.played if k.lyric], len(x), m["singer"], m.get("tune"))
         elif sung:
             if m.get("singer"):
                 print(f"!! {p.name}: VOICEVOX is not installed (see README), using the formant guide vocal")
@@ -296,6 +299,7 @@ def mix_section(sec, stems):
         send[k] += automate(buf, m["rev"]) if automate else buf * m["rev"]
         dry[k] += buf
         solo[p.name] = buf.astype(np.float32)
+        p.voices = sorted(voicevox.used)
     both = []
     for k in (0, 1):
         o = dry[k].copy()
